@@ -1,0 +1,411 @@
+import { useState } from 'react';
+import Card from '../components/Card.jsx';
+import Modal from '../components/Modal.jsx';
+import StepWizard from '../components/StepWizard.jsx';
+import ProgressBar from '../components/ProgressBar.jsx';
+import TagInput from '../components/TagInput.jsx';
+import { competitions } from '../data/competitions.js';
+import { generateId } from '../utils/text.js';
+
+const STEPS = ['基本信息', '项目背景', '研究目标', '创新点', '研究方案', '预期成果', '进度安排', '团队信息'];
+
+const EMPTY_PROPOSAL = {
+  projectName: '',
+  competition: '',
+  projectType: '创新训练',
+  budget: '',
+  background: '',
+  problem: '',
+  significance: '',
+  overallGoal: '',
+  specificGoals: [''],
+  innovations: [{ point: '', analysis: '' }],
+  techRoute: '',
+  researchMethod: '',
+  implSteps: '',
+  outcomeForm: '',
+  outcomeEffect: '',
+  schedule: [{ time: '', task: '' }],
+  members: [{ name: '', role: '', work: '' }],
+  advisor: '',
+};
+
+export default function ProposalGenerator({ proposals, setProposals, drafts, setDrafts, prefillTopic }) {
+  const [currentStep, setCurrentStep] = useState(0);
+  const [data, setData] = useState(prefillTopic ? buildPrefill(prefillTopic) : EMPTY_PROPOSAL);
+  const [showPreview, setShowPreview] = useState(false);
+  const [showList, setShowList] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+
+  function buildPrefill(topic) {
+    return {
+      ...EMPTY_PROPOSAL,
+      projectName: topic.title,
+      competition: topic.competitions[0] || '',
+      background: `随着${topic.fields.join('、')}领域的快速发展，相关技术在${topic.major}专业中的应用日益受到关注。本项目拟围绕"${topic.title}"展开研究，探索${topic.innovations[0]}等创新方向。`,
+      problem: `当前在${topic.fields.join('、')}方向存在以下问题：现有方案在效率、精度或适用性方面仍有不足，需要新的技术方案来突破瓶颈。`,
+      significance: `本项目的理论意义在于探索${topic.fields[0]}的新方法，实际意义在于为相关应用场景提供技术方案，同时培养团队科研能力。`,
+      overallGoal: `构建一套基于${topic.fields[0]}的${topic.title.split('的').pop() || '创新方案'}，验证其可行性和有效性。`,
+      specificGoals: topic.innovations.map(i => `实现${i}`),
+      innovations: topic.innovations.map(i => ({ point: i, analysis: '相比现有方法，本方案在该方面具有独特优势，详见技术路线。' })),
+      techRoute: `采用${topic.skills.join('、')}等技术，按照"需求分析→方案设计→原型实现→测试验证"的路线推进。`,
+      researchMethod: '文献调研法、实验对比法、原型验证法',
+      implSteps: '1. 调研文献和现有方案\n2. 设计技术方案\n3. 开发原型系统\n4. 实验验证和优化\n5. 撰写报告和论文',
+      outcomeForm: '原型系统一套、技术报告一份、软件著作权一项（拟）',
+      outcomeEffect: '在目标指标上达到预期效果，形成可复用的技术方案',
+      schedule: [
+        { time: '第1-2月', task: '文献调研和方案设计' },
+        { time: '第3-5月', task: '核心功能开发' },
+        { time: '第6月', task: '测试验证和优化' },
+        { time: '第7月', task: '撰写报告和答辩准备' },
+      ],
+      members: [{ name: '', role: '负责人', work: '总体方案和核心开发' }, { name: '', role: '成员', work: '模块开发和测试' }],
+    };
+  }
+
+  const update = (key, value) => setData((prev) => ({ ...prev, [key]: value }));
+
+  const updateArrayItem = (key, idx, field, value) => {
+    setData((prev) => ({
+      ...prev,
+      [key]: prev[key].map((item, i) => (i === idx ? { ...item, [field]: value } : item)),
+    }));
+  };
+
+  const addArrayItem = (key, emptyItem) => {
+    setData((prev) => ({ ...prev, [key]: [...prev[key], emptyItem] }));
+  };
+
+  const removeArrayItem = (key, idx) => {
+    setData((prev) => ({ ...prev, [key]: prev[key].filter((_, i) => i !== idx) }));
+  };
+
+  const saveDraft = () => {
+    setDrafts(data);
+    alert('草稿已保存！');
+  };
+
+  const saveProposal = () => {
+    if (!data.projectName) {
+      alert('请先填写项目名称');
+      return;
+    }
+    if (editingId) {
+      setProposals(proposals.map((p) => (p.id === editingId ? { ...data, id: editingId, savedAt: new Date().toISOString() } : p)));
+    } else {
+      setProposals([...proposals, { ...data, id: generateId(), savedAt: new Date().toISOString() }]);
+    }
+    alert('申报书已保存！');
+    setData(EMPTY_PROPOSAL);
+    setCurrentStep(0);
+    setEditingId(null);
+  };
+
+  const loadProposal = (p) => {
+    const { id, savedAt, ...rest } = p;
+    setData(rest);
+    setEditingId(id);
+    setCurrentStep(0);
+    setShowList(false);
+  };
+
+  const deleteProposal = (id) => {
+    if (confirm('确定删除此申报书？')) {
+      setProposals(proposals.filter((p) => p.id !== id));
+    }
+  };
+
+  const nextStep = () => setCurrentStep((s) => Math.min(STEPS.length - 1, s + 1));
+  const prevStep = () => setCurrentStep((s) => Math.max(0, s - 1));
+
+  return (
+    <div className="space-y-6 animate-fade-in">
+      <div className="bg-gradient-to-r from-jutu-50 to-amber-50 rounded-xl p-6 border border-jutu-100">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-xl font-bold text-dark-800 mb-1">📝 申报书生成</h2>
+            <p className="text-sm text-gray-500">分步骤向导式撰写，每步提供智能提示，支持自动保存草稿</p>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={saveDraft} className="px-3 py-1.5 text-sm bg-white text-jutu-600 rounded-lg border border-jutu-200 hover:bg-jutu-50 transition-all">💾 保存草稿</button>
+            <button onClick={() => setShowList(true)} className="px-3 py-1.5 text-sm bg-white text-gray-600 rounded-lg border border-gray-200 hover:bg-gray-50 transition-all">📋 已保存 ({proposals.length})</button>
+          </div>
+        </div>
+      </div>
+
+      <Card hover={false}>
+        <StepWizard steps={STEPS} currentStep={currentStep} onStepClick={setCurrentStep} />
+      </Card>
+
+      <Card hover={false}>
+        <div className="mb-4">
+          <h3 className="text-lg font-bold text-dark-800">Step {currentStep + 1}: {STEPS[currentStep]}</h3>
+          <ProgressBar value={currentStep + 1} max={STEPS.length} showLabel className="mt-2" />
+        </div>
+
+        {currentStep === 0 && (
+          <div className="space-y-4">
+            <Field label="项目名称" hint="简洁有吸引力，体现技术+应用">
+              <input value={data.projectName} onChange={(e) => update('projectName', e.target.value)} className="input" placeholder="如：基于深度学习的校园垃圾分类智能识别系统" />
+            </Field>
+            <Field label="参赛竞赛">
+              <select value={data.competition} onChange={(e) => update('competition', e.target.value)} className="input">
+                <option value="">请选择竞赛</option>
+                {competitions.map((c) => <option key={c.id} value={c.shortName}>{c.shortName}</option>)}
+              </select>
+            </Field>
+            <Field label="项目类型">
+              <select value={data.projectType} onChange={(e) => update('projectType', e.target.value)} className="input">
+                <option>创新训练</option><option>创业训练</option><option>创业实践</option>
+              </select>
+            </Field>
+            <Field label="申请经费（元）">
+              <input type="number" value={data.budget} onChange={(e) => update('budget', e.target.value)} className="input" placeholder="如：10000" />
+            </Field>
+          </div>
+        )}
+
+        {currentStep === 1 && (
+          <div className="space-y-4">
+            <Field label="研究背景" hint="从行业现状和问题出发，用数据说明问题严重性">
+              <textarea value={data.background} onChange={(e) => update('background', e.target.value)} className="input" rows={4} placeholder="描述研究背景..." />
+            </Field>
+            <Field label="问题描述" hint="聚焦要解决的具体问题">
+              <textarea value={data.problem} onChange={(e) => update('problem', e.target.value)} className="input" rows={3} placeholder="描述要解决的问题..." />
+            </Field>
+            <Field label="研究意义" hint="分理论意义和实际意义">
+              <textarea value={data.significance} onChange={(e) => update('significance', e.target.value)} className="input" rows={3} placeholder="描述研究意义..." />
+            </Field>
+          </div>
+        )}
+
+        {currentStep === 2 && (
+          <div className="space-y-4">
+            <Field label="总体目标" hint="一句话概括">
+              <textarea value={data.overallGoal} onChange={(e) => update('overallGoal', e.target.value)} className="input" rows={2} placeholder="总体目标..." />
+            </Field>
+            <Field label="具体目标" hint="可添加多个，尽量可量化">
+              <div className="space-y-2">
+                {data.specificGoals.map((g, i) => (
+                  <div key={i} className="flex gap-2">
+                    <input value={g} onChange={(e) => updateArrayItem('specificGoals', i, null, e.target.value)} className="input flex-1" placeholder={`具体目标 ${i + 1}`} />
+                    {data.specificGoals.length > 1 && <button onClick={() => removeArrayItem('specificGoals', i)} className="px-3 text-gray-400 hover:text-red-500">✕</button>}
+                  </div>
+                ))}
+                <button onClick={() => addArrayItem('specificGoals', '')} className="text-sm text-jutu-600 hover:text-jutu-700">+ 添加目标</button>
+              </div>
+            </Field>
+          </div>
+        )}
+
+        {currentStep === 3 && (
+          <div className="space-y-4">
+            <Field label="创新点" hint="至少2个，每个包含描述和对比分析">
+              <div className="space-y-3">
+                {data.innovations.map((inn, i) => (
+                  <div key={i} className="p-3 bg-jutu-50/50 rounded-lg border border-jutu-100 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-jutu-700">创新点 {i + 1}</span>
+                      {data.innovations.length > 1 && <button onClick={() => removeArrayItem('innovations', i)} className="text-sm text-gray-400 hover:text-red-500">✕ 删除</button>}
+                    </div>
+                    <input value={inn.point} onChange={(e) => updateArrayItem('innovations', i, 'point', e.target.value)} className="input" placeholder="创新点描述" />
+                    <textarea value={inn.analysis} onChange={(e) => updateArrayItem('innovations', i, 'analysis', e.target.value)} className="input" rows={2} placeholder="与现有方法的对比分析" />
+                  </div>
+                ))}
+                <button onClick={() => addArrayItem('innovations', { point: '', analysis: '' })} className="text-sm text-jutu-600 hover:text-jutu-700">+ 添加创新点</button>
+              </div>
+            </Field>
+          </div>
+        )}
+
+        {currentStep === 4 && (
+          <div className="space-y-4">
+            <Field label="技术路线" hint="描述技术方案的整体路线，建议配技术路线图">
+              <textarea value={data.techRoute} onChange={(e) => update('techRoute', e.target.value)} className="input" rows={4} placeholder="技术路线..." />
+            </Field>
+            <Field label="研究方法">
+              <textarea value={data.researchMethod} onChange={(e) => update('researchMethod', e.target.value)} className="input" rows={2} placeholder="研究方法..." />
+            </Field>
+            <Field label="实施步骤">
+              <textarea value={data.implSteps} onChange={(e) => update('implSteps', e.target.value)} className="input" rows={4} placeholder="实施步骤..." />
+            </Field>
+          </div>
+        )}
+
+        {currentStep === 5 && (
+          <div className="space-y-4">
+            <Field label="成果形式" hint="如：原型系统、论文、专利、软著等">
+              <textarea value={data.outcomeForm} onChange={(e) => update('outcomeForm', e.target.value)} className="input" rows={2} placeholder="成果形式..." />
+            </Field>
+            <Field label="预期效果">
+              <textarea value={data.outcomeEffect} onChange={(e) => update('outcomeEffect', e.target.value)} className="input" rows={3} placeholder="预期效果..." />
+            </Field>
+          </div>
+        )}
+
+        {currentStep === 6 && (
+          <div className="space-y-4">
+            <Field label="进度安排" hint="时间节点+任务安排">
+              <div className="space-y-2">
+                {data.schedule.map((s, i) => (
+                  <div key={i} className="flex gap-2">
+                    <input value={s.time} onChange={(e) => updateArrayItem('schedule', i, 'time', e.target.value)} className="input w-32" placeholder="时间" />
+                    <input value={s.task} onChange={(e) => updateArrayItem('schedule', i, 'task', e.target.value)} className="input flex-1" placeholder="任务安排" />
+                    {data.schedule.length > 1 && <button onClick={() => removeArrayItem('schedule', i)} className="px-3 text-gray-400 hover:text-red-500">✕</button>}
+                  </div>
+                ))}
+                <button onClick={() => addArrayItem('schedule', { time: '', task: '' })} className="text-sm text-jutu-600 hover:text-jutu-700">+ 添加阶段</button>
+              </div>
+            </Field>
+          </div>
+        )}
+
+        {currentStep === 7 && (
+          <div className="space-y-4">
+            <Field label="团队成员及分工">
+              <div className="space-y-2">
+                {data.members.map((m, i) => (
+                  <div key={i} className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                    <input value={m.name} onChange={(e) => updateArrayItem('members', i, 'name', e.target.value)} className="input" placeholder="姓名" />
+                    <input value={m.role} onChange={(e) => updateArrayItem('members', i, 'role', e.target.value)} className="input" placeholder="角色（如负责人）" />
+                    <div className="flex gap-2">
+                      <input value={m.work} onChange={(e) => updateArrayItem('members', i, 'work', e.target.value)} className="input flex-1" placeholder="分工" />
+                      {data.members.length > 1 && <button onClick={() => removeArrayItem('members', i)} className="px-3 text-gray-400 hover:text-red-500">✕</button>}
+                    </div>
+                  </div>
+                ))}
+                <button onClick={() => addArrayItem('members', { name: '', role: '', work: '' })} className="text-sm text-jutu-600 hover:text-jutu-700">+ 添加成员</button>
+              </div>
+            </Field>
+            <Field label="指导老师">
+              <input value={data.advisor} onChange={(e) => update('advisor', e.target.value)} className="input" placeholder="指导老师姓名" />
+            </Field>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between mt-6 pt-4 border-t border-gray-100">
+          <button onClick={prevStep} disabled={currentStep === 0} className="px-4 py-2 text-sm text-gray-600 bg-gray-50 rounded-lg border border-gray-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-100 transition-all">
+            ← 上一步
+          </button>
+          <div className="flex gap-2">
+            <button onClick={() => setShowPreview(true)} className="px-4 py-2 text-sm text-jutu-600 bg-jutu-50 rounded-lg border border-jutu-200 hover:bg-jutu-100 transition-all">
+              👁 预览
+            </button>
+            {currentStep < STEPS.length - 1 ? (
+              <button onClick={nextStep} className="px-4 py-2 text-sm text-white bg-jutu-500 rounded-lg hover:bg-jutu-600 transition-all">
+                下一步 →
+              </button>
+            ) : (
+              <button onClick={saveProposal} className="px-4 py-2 text-sm text-white bg-gradient-to-r from-jutu-500 to-jutu-600 rounded-lg hover:shadow-warm transition-all">
+                ✓ 保存申报书
+              </button>
+            )}
+          </div>
+        </div>
+      </Card>
+
+      <Modal open={showPreview} onClose={() => setShowPreview(false)} title="申报书预览" maxWidth="max-w-3xl">
+        <ProposalPreview data={data} />
+      </Modal>
+
+      <Modal open={showList} onClose={() => setShowList(false)} title={`已保存的申报书 (${proposals.length})`} maxWidth="max-w-2xl">
+        {proposals.length === 0 ? (
+          <p className="text-center text-gray-400 py-8">还没有保存的申报书</p>
+        ) : (
+          <div className="space-y-3">
+            {proposals.map((p) => (
+              <div key={p.id} className="p-4 bg-gray-50 rounded-lg border border-gray-100 flex items-center justify-between">
+                <div>
+                  <h4 className="font-medium text-dark-800">{p.projectName || '未命名'}</h4>
+                  <p className="text-xs text-gray-500 mt-1">{p.competition} · {p.savedAt?.slice(0, 10)}</p>
+                </div>
+                <div className="flex gap-2">
+                  <button onClick={() => loadProposal(p)} className="px-3 py-1 text-xs text-jutu-600 bg-white rounded border border-jutu-200 hover:bg-jutu-50">编辑</button>
+                  <button onClick={() => deleteProposal(p.id)} className="px-3 py-1 text-xs text-red-500 bg-white rounded border border-red-200 hover:bg-red-50">删除</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+function Field({ label, hint, children }) {
+  return (
+    <div>
+      <label className="text-sm font-medium text-dark-700 mb-1 block">{label}</label>
+      {hint && <p className="text-xs text-gray-400 mb-2">💡 {hint}</p>}
+      {children}
+    </div>
+  );
+}
+
+function ProposalPreview({ data }) {
+  return (
+    <div className="space-y-4 text-sm">
+      <div className="text-center pb-4 border-b-2 border-jutu-200">
+        <h2 className="text-2xl font-bold text-dark-800">{data.projectName || '（未命名项目）'}</h2>
+        <p className="text-gray-500 mt-2">参赛竞赛：{data.competition} | 项目类型：{data.projectType} | 申请经费：{data.budget || '未填'}元</p>
+      </div>
+      <Section title="一、项目背景">
+        <p><b>研究背景：</b>{data.background}</p>
+        <p><b>问题描述：</b>{data.problem}</p>
+        <p><b>研究意义：</b>{data.significance}</p>
+      </Section>
+      <Section title="二、研究目标">
+        <p><b>总体目标：</b>{data.overallGoal}</p>
+        <p><b>具体目标：</b></p>
+        <ul className="list-disc ml-5">{data.specificGoals.filter(g => g).map((g, i) => <li key={i}>{g}</li>)}</ul>
+      </Section>
+      <Section title="三、创新点">
+        {data.innovations.filter(inn => inn.point).map((inn, i) => (
+          <div key={i} className="mb-2">
+            <p><b>创新点{i + 1}：</b>{inn.point}</p>
+            <p className="text-gray-600 ml-4">对比分析：{inn.analysis}</p>
+          </div>
+        ))}
+      </Section>
+      <Section title="四、研究方案">
+        <p><b>技术路线：</b>{data.techRoute}</p>
+        <p><b>研究方法：</b>{data.researchMethod}</p>
+        <p><b>实施步骤：</b></p>
+        <pre className="whitespace-pre-wrap ml-4">{data.implSteps}</pre>
+      </Section>
+      <Section title="五、预期成果">
+        <p><b>成果形式：</b>{data.outcomeForm}</p>
+        <p><b>预期效果：</b>{data.outcomeEffect}</p>
+      </Section>
+      <Section title="六、进度安排">
+        <table className="w-full border-collapse">
+          <thead><tr className="bg-jutu-50"><th className="border border-gray-200 p-2 text-left">时间</th><th className="border border-gray-200 p-2 text-left">任务</th></tr></thead>
+          <tbody>{data.schedule.filter(s => s.time || s.task).map((s, i) => (
+            <tr key={i}><td className="border border-gray-200 p-2">{s.time}</td><td className="border border-gray-200 p-2">{s.task}</td></tr>
+          ))}</tbody>
+        </table>
+      </Section>
+      <Section title="七、团队信息">
+        <table className="w-full border-collapse">
+          <thead><tr className="bg-jutu-50"><th className="border border-gray-200 p-2 text-left">姓名</th><th className="border border-gray-200 p-2 text-left">角色</th><th className="border border-gray-200 p-2 text-left">分工</th></tr></thead>
+          <tbody>{data.members.filter(m => m.name).map((m, i) => (
+            <tr key={i}><td className="border border-gray-200 p-2">{m.name}</td><td className="border border-gray-200 p-2">{m.role}</td><td className="border border-gray-200 p-2">{m.work}</td></tr>
+          ))}</tbody>
+        </table>
+        <p className="mt-2"><b>指导老师：</b>{data.advisor || '未填'}</p>
+      </Section>
+      <div className="text-center pt-4">
+        <button onClick={() => window.print()} className="px-6 py-2 text-white bg-jutu-500 rounded-lg hover:bg-jutu-600 transition-all">🖨 打印导出</button>
+      </div>
+    </div>
+  );
+}
+
+function Section({ title, children }) {
+  return (
+    <div className="space-y-1">
+      <h3 className="font-bold text-dark-700 text-base mt-3 mb-1">{title}</h3>
+      {children}
+    </div>
+  );
+}
