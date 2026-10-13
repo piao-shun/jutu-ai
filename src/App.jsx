@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import FlameLogo from './components/FlameLogo.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
+import ThemeToggle from './components/ThemeToggle.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import TopicRecommend from './pages/TopicRecommend.jsx';
 import ProposalGenerator from './pages/ProposalGenerator.jsx';
@@ -7,7 +9,9 @@ import LiteratureSearch from './pages/LiteratureSearch.jsx';
 import WeeklyReport from './pages/WeeklyReport.jsx';
 import AIAssistant from './pages/AIAssistant.jsx';
 import Profile from './pages/Profile.jsx';
+import NotFound from './pages/NotFound.jsx';
 import { useLocalStorage } from './hooks/useLocalStorage.js';
+import { downloadJSON } from './utils/export.js';
 
 const NAV_ITEMS = [
   { key: 'dashboard', label: '首页', icon: '🏠' },
@@ -74,15 +78,16 @@ export default function App() {
       case 'weekly':
         return <WeeklyReport reports={weeklyReports} setReports={setWeeklyReports} />;
       case 'ai':
-        return <AIAssistant chatHistory={chatHistory} setChatHistory={setChatHistory} />;
+        return <AIAssistant chatHistory={chatHistory} setChatHistory={setChatHistory} userProfile={userProfile} />;
       case 'profile':
         return <Profile profile={userProfile} setProfile={setUserProfile} stats={stats} />;
       default:
-        return <Dashboard onNavigate={navigate} stats={stats} />;
+        return <NotFound />;
     }
   };
 
   return (
+    <ErrorBoundary>
     <div className="min-h-screen flex flex-col md:flex-row">
       <header className="md:w-56 md:flex-shrink-0 bg-gradient-to-b from-dark-800 to-dark-900 text-white flex flex-col">
         <div className="p-4 flex items-center justify-between md:justify-start gap-3">
@@ -118,8 +123,17 @@ export default function App() {
         </nav>
 
         <div className="p-4 border-t border-white/10 hidden md:block">
-          <p className="text-xs text-jutu-300 text-center italic">炬火引路，奔赴征途</p>
-          <p className="text-xs text-gray-500 text-center mt-1">一束微光亦可燎原</p>
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-xs text-jutu-300 italic">炬火引路，奔赴征途</p>
+            <ThemeToggle />
+          </div>
+          <p className="text-xs text-gray-500 text-center">一束微光亦可燎原</p>
+          <button
+            onClick={downloadJSON}
+            className="w-full mt-2 px-2 py-1 text-xs text-gray-400 hover:text-jutu-400 border border-white/10 rounded-lg hover:border-jutu-400/30 transition-all"
+          >
+            ⬇ 导出数据备份
+          </button>
         </div>
       </header>
 
@@ -129,5 +143,6 @@ export default function App() {
         </div>
       </main>
     </div>
+    </ErrorBoundary>
   );
 }
