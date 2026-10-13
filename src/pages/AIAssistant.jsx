@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { knowledgeBase, knowledgeCategories } from '../data/knowledge.js';
-import { tokenize, jaccardSimilarity } from '../utils/similarity.js';
 import { runAgent } from '../services/agent.js';
+import { offlineAnswer } from '../services/offline.js';
 import { hasApiKey, getConfig, saveConfig } from '../config/ai.js';
 
 const TOOL_LABELS = {
@@ -11,6 +11,7 @@ const TOOL_LABELS = {
   generate_proposal_outline: { icon: '📝', label: '生成申报大纲' },
   analyze_novelty: { icon: '🔍', label: '查重分析' },
   get_majors_and_fields: { icon: '📋', label: '获取专业列表' },
+  offline_rag: { icon: '🧠', label: '本地知识检索' },
 };
 
 export default function AIAssistant({ chatHistory, setChatHistory, userProfile }) {
@@ -21,25 +22,27 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
   const [currentPhase, setCurrentPhase] = useState('');
   const [showSettings, setShowSettings] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState('');
+  const [mode, setMode] = useState(hasApiKey() ? 'ai' : 'offline');
   const messagesEndRef = useRef(null);
-
-  const hasKey = hasApiKey();
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [chatHistory, thinking, streamingText]);
 
-  const findAnswerLocal = (question) => {
-    const qTokens = new Set(tokenize(question));
-    let bestMatch = null;
-    let bestScore = 0;
-    for (const item of knowledgeBase) {
-      const itemTokens = new Set(tokenize(item.question + ' ' + item.answer));
-      const score = jaccardSimilarity(qTokens, itemTokens);
-      if (score > bestScore) { bestScore = score; bestMatch = item; }
-    }
-    if (bestScore > 0.05 && bestMatch) return bestMatch.answer;
-    return '抱歉，我还没有找到完全匹配的答案。你可以尝试换一种问法，或者点击下方的分类快捷问题按钮。';
+  const sendOffline = (msg) => {
+    setTimeout(() => {
+      const result = offlineAnswer(msg, userProfile);
+      const aiMsg = {
+        role: 'ai',
+        content: result.content,
+        time: new Date().toISOString(),
+        sources: result.sources,
+        toolsUsed: result.toolsUsed,
+        offline: true,
+      };
+      setChatHistory((prev) => [...prev, aiMsg]);
+      setThinking(false);
+    }, 500);
   };
 
   const sendMessage = async (text) => {
@@ -54,13 +57,8 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
     setToolCalls([]);
     setCurrentPhase('');
 
-    if (!hasKey) {
-      setTimeout(() => {
-        const answer = findAnswerLocal(msg);
-        const aiMsg = { role: 'ai', content: answer, time: new Date().toISOString(), fallback: true };
-        setChatHistory((prev) => [...prev, aiMsg]);
-        setThinking(false);
-      }, 600);
+    if (mode === 'offline' || !hasApiKey()) {
+      sendOffline(msg);
       return;
     }
 
@@ -92,10 +90,29 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
       };
       setChatHistory((prev) => [...prev, aiMsg]);
     } catch (e) {
-      const errorMsg = e.message === 'NO_API_KEY'
-        ? '⚠️ 请先配置 API Key（点击右上角设置按钮）'
-        : `⚠️ 出错了：${e.message}`;
-      setChatHistory((prev) => [...prev, { role: 'ai', content: errorMsg, time: new Date().toISOString(), error: true }]);
+      if (e.shouldFallback || e.message === 'NO_API_KEY') {
+        setToolCalls([]);
+        setCurrentPhase('');
+        setStreamingText('');
+        const result = offlineAnswer(msg, userProfile);
+        const aiMsg = {
+          role: 'ai',
+          content: `💡 ${e.message}\n\n──────────\n\n${result.content}`,
+          time: new Date().toISOString(),
+          sources: result.sources,
+          toolsUsed: result.toolsUsed,
+          offline: true,
+          fallback: true,
+        };
+        setChatHistory((prev) => [...prev, aiMsg]);
+      } else {
+        setChatHistory((prev) => [...prev, {
+          role: 'ai',
+          content: `⚠️ ${e.message}`,
+          time: new Date().toISOString(),
+          error: true,
+        }]);
+      }
     } finally {
       setThinking(false);
       setStreamingText('');
@@ -108,7 +125,12 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
     saveConfig({ apiKey: apiKeyInput.trim() });
     setApiKeyInput('');
     setShowSettings(false);
-    window.location.reload();
+    setMode('ai');
+  };
+
+  const removeApiKey = () => {
+    saveConfig({ apiKey: '' });
+    setMode('offline');
   };
 
   const quickQuestions = (category) => knowledgeBase.filter((k) => k.category === category).slice(0, 3);
@@ -121,9 +143,9 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
           <div>
             <h2 className="text-xl font-bold text-dark-800 mb-1">🤖 炬途智能体</h2>
             <p className="text-xs text-gray-500">
-              {hasKey
-                ? '✅ 已接入大模型 · 支持工具调用 · RAG 知识检索 · 任务规划'
-                : '⚠️ 未配置 API Key，当前为离线模式（关键词匹配）'}
+              {mode === 'ai' && hasApiKey()
+                ? '✅ AI增强模式 · 大模型 + RAG + 工具调用'
+                : '✅ 智能问答模式 · 本地知识库 + RAG检索（无需API Key）'}
             </p>
           </div>
           <div className="flex gap-2">
@@ -137,19 +159,32 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
 
       {showSettings && (
         <div className="bg-white rounded-xl shadow-soft border border-jutu-100/50 p-4 space-y-3">
-          <h3 className="text-sm font-semibold text-dark-700">DeepSeek API 配置</h3>
-          <input
-            type="password"
-            value={apiKeyInput}
-            onChange={(e) => setApiKeyInput(e.target.value)}
-            className="input"
-            placeholder="输入 DeepSeek API Key (sk-...)"
-          />
-          <div className="flex gap-2">
-            <button onClick={saveApiKey} className="px-4 py-1.5 text-sm text-white bg-jutu-500 rounded-lg hover:bg-jutu-600">保存</button>
-            <a href="https://platform.deepseek.com" target="_blank" rel="noopener" className="px-4 py-1.5 text-sm text-jutu-600 bg-jutu-50 rounded-lg border border-jutu-200 hover:bg-jutu-100">获取 API Key →</a>
+          <h3 className="text-sm font-semibold text-dark-700">AI 模式设置</h3>
+          <div className="bg-jutu-50 rounded-lg p-3 text-xs text-jutu-700 space-y-1">
+            <p>✅ <b>智能问答模式</b>（默认）：无需API Key，基于本地知识库+RAG检索，开箱即用</p>
+            <p>🚀 <b>AI增强模式</b>（可选）：接入DeepSeek大模型，支持工具调用+任务规划+反思闭环</p>
           </div>
-          {hasKey && <p className="text-xs text-green-600">✅ 已配置 (Key: {getConfig().apiKey.slice(0, 8)}...)</p>}
+          {hasApiKey() ? (
+            <div className="space-y-2">
+              <p className="text-xs text-green-600">✅ 已配置 API Key ({getConfig().apiKey.slice(0, 8)}...)，当前为AI增强模式</p>
+              <button onClick={removeApiKey} className="px-4 py-1.5 text-sm text-red-600 bg-red-50 rounded-lg border border-red-200 hover:bg-red-100">移除 API Key（切换到智能问答模式）</button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-xs text-gray-500">输入 DeepSeek API Key 启用 AI 增强模式（可选）：</p>
+              <input
+                type="password"
+                value={apiKeyInput}
+                onChange={(e) => setApiKeyInput(e.target.value)}
+                className="input"
+                placeholder="sk-...（留空则使用智能问答模式）"
+              />
+              <div className="flex gap-2">
+                <button onClick={saveApiKey} className="px-4 py-1.5 text-sm text-white bg-jutu-500 rounded-lg hover:bg-jutu-600">保存并启用AI增强</button>
+                <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener" className="px-4 py-1.5 text-sm text-jutu-600 bg-jutu-50 rounded-lg border border-jutu-200 hover:bg-jutu-100">获取 API Key →</a>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -176,14 +211,21 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
           {chatHistory.length === 0 && !thinking && (
             <div className="text-center text-gray-400 py-12">
               <p className="text-4xl mb-3">🤖</p>
-              <p>{hasKey ? '向炬途智能体提问任何科创问题！' : '配置 API Key 后将获得真正的 AI 智能问答体验'}</p>
+              <p>向炬途智能体提问任何科创问题！</p>
               <p className="text-xs mt-2">选题规划 · 申报书撰写 · 文献检索 · 查重分析 · 答辩准备...</p>
+              <p className="text-xs mt-2 text-jutu-500">
+                {mode === 'ai' && hasApiKey() ? '当前：AI增强模式' : '当前：智能问答模式（无需API Key）'}
+              </p>
             </div>
           )}
           {chatHistory.map((msg, i) => (
             <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 ${msg.role === 'user' ? 'bg-jutu-500 text-white' : 'bg-gray-50 text-dark-700 border border-gray-100'}`}>
-                {msg.role === 'ai' && <span className="text-xs text-jutu-500 block mb-1">🤖 炬途智能体 {msg.fallback ? '(离线)' : ''}{msg.error ? '❌' : ''}</span>}
+                {msg.role === 'ai' && (
+                  <span className="text-xs text-jutu-500 block mb-1">
+                    🤖 炬途智能体 {msg.offline ? '📚' : ''}{msg.fallback ? '（已降级）' : ''}{msg.error ? '❌' : ''}
+                  </span>
+                )}
                 <p className="text-sm whitespace-pre-wrap leading-relaxed">{msg.content}</p>
                 {msg.toolsUsed && msg.toolsUsed.length > 0 && (
                   <div className="flex flex-wrap gap-1 mt-2 pt-2 border-t border-gray-100">
@@ -239,7 +281,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && !thinking && sendMessage()}
             className="input flex-1"
-            placeholder={hasKey ? "输入你的问题，AI 会自动调用工具..." : "输入问题（离线模式）..."}
+            placeholder="输入你的问题..."
             disabled={thinking}
           />
           <button onClick={() => sendMessage()} disabled={thinking} className="px-5 py-2 text-white bg-jutu-500 rounded-lg hover:bg-jutu-600 transition-all disabled:opacity-50">

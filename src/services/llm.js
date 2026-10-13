@@ -28,8 +28,23 @@ export async function callLLM({ messages, tools, temperature, stream, onToken })
   });
 
   if (!response.ok) {
-    const err = await response.text();
-    throw new Error(`LLM_API_ERROR: ${response.status} ${err}`);
+    const errText = await response.text();
+    let errJson;
+    try { errJson = JSON.parse(errText); } catch { errJson = null; }
+    
+    const friendlyErrors = {
+      401: 'API Key 无效，请检查配置',
+      402: 'API 余额不足，已自动切换到离线模式',
+      429: '请求过于频繁，请稍后再试',
+      500: 'AI 服务暂时不可用，已切换到离线模式',
+      503: 'AI 服务繁忙，已切换到离线模式',
+    };
+    
+    const friendlyMsg = friendlyErrors[response.status] || `AI 服务异常 (${response.status})`;
+    const error = new Error(friendlyMsg);
+    error.statusCode = response.status;
+    error.shouldFallback = [402, 500, 503].includes(response.status);
+    throw error;
   }
 
   if (stream) {
