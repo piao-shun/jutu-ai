@@ -2,6 +2,7 @@ import { knowledgeBase, knowledgeCategories } from '../data/knowledge.js';
 import { topics } from '../data/topics.js';
 import { literatures } from '../data/literatures.js';
 import { competitions } from '../data/competitions.js';
+import { policies } from '../data/policies.js';
 import { tokenize, jaccardSimilarity, cosineSimilarityText } from '../utils/similarity.js';
 
 const knowledgeDocs = knowledgeBase.map((k) => ({
@@ -37,7 +38,15 @@ const competitionDocs = competitions.map((c) => ({
   searchText: c.shortName + ' ' + c.fullName + ' ' + c.intro + ' ' + c.level,
 }));
 
-const ALL_DOCS = [...knowledgeDocs, ...topicDocs, ...literatureDocs, ...competitionDocs];
+const policyDocs = policies.map((p) => ({
+  type: 'policy',
+  id: p.id,
+  title: p.title,
+  content: p.summary + ' 要点：' + p.keyPoints.join('、') + ' 申报条件：' + p.eligibility + ' 资助：' + p.funding,
+  searchText: p.title + ' ' + p.summary + ' ' + p.content + ' ' + p.tags.join(' ') + ' ' + p.category + ' ' + p.level + ' ' + p.issuer,
+}));
+
+const ALL_DOCS = [...knowledgeDocs, ...topicDocs, ...literatureDocs, ...competitionDocs, ...policyDocs];
 
 export function retrieve(query, topK = 5) {
   const queryTokens = new Set(tokenize(query));
@@ -93,6 +102,13 @@ export function buildContext(query) {
     context += '\n相关竞赛：\n';
     for (const d of grouped.competition.slice(0, 2)) {
       context += `- ${d.title}（${d.content.slice(0, 80)}...）\n`;
+    }
+  }
+
+  if (grouped.policy) {
+    context += '\n相关政策：\n';
+    for (const d of grouped.policy.slice(0, 3)) {
+      context += `- ${d.title}（${d.content.slice(0, 100)}...）\n`;
     }
   }
 

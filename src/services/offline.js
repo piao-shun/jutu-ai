@@ -3,6 +3,7 @@ import { knowledgeBase } from '../data/knowledge.js';
 import { topics } from '../data/topics.js';
 import { literatures } from '../data/literatures.js';
 import { competitions } from '../data/competitions.js';
+import { policies } from '../data/policies.js';
 import { majors } from '../data/majors.js';
 import { tokenize, jaccardSimilarity } from '../utils/similarity.js';
 
@@ -15,6 +16,7 @@ const QUESTION_PATTERNS = [
   { pattern: /竞赛|比赛|挑战杯|互联网|大创/, handler: 'competitionAdvice' },
   { pattern: /创新|TRIZ|设计思维/, handler: 'innovationAdvice' },
   { pattern: /专业|计算机|通信|机械|电子|自动化/, handler: 'majorAdvice' },
+  { pattern: /政策|补贴|资助|经费|奖励|税收|专利|知识产权|扶持|基金|贷款|报销|保研|学分|孵化/, handler: 'policyAdvice' },
 ];
 
 function matchKnowledge(question) {
@@ -170,7 +172,7 @@ function generalAdvice(question, docs) {
     return response;
   }
   
-  return `我可以帮你解决以下方面的问题：\n\n🎯 **选题方法**：如何找选题、判断价值、避免重复\n📝 **申报书写作**：各部分写法、创新点提炼\n📚 **文献检索**：检索方法、查重分析\n🏆 **竞赛选择**：各竞赛区别、含金量\n👥 **团队组建**：分工、协作、冲突处理\n🎤 **答辩准备**：PPT制作、常见问题\n💡 **创新方法**：TRIZ、设计思维\n\n请选择一个方向提问，或直接输入你的问题。`;
+  return `我可以帮你解决以下方面的问题：\n\n🎯 **选题方法**：如何找选题、判断价值、避免重复\n📝 **申报书写作**：各部分写法、创新点提炼\n📚 **文献检索**：检索方法、查重分析\n🏆 **竞赛选择**：各竞赛区别、含金量\n👥 **团队组建**：分工、协作、冲突处理\n🎤 **答辩准备**：PPT制作、常见问题\n💡 **创新方法**：TRIZ、设计思维\n📋 **政策查询**：大创、挑战杯、创业补贴、专利资助等\n\n请选择一个方向提问，或直接输入你的问题。`;
 }
 
 export function offlineAnswer(question, userProfile) {
@@ -195,6 +197,7 @@ export function offlineAnswer(question, userProfile) {
     case 'competitionAdvice': response = competitionAdvice(question, docs); break;
     case 'innovationAdvice': response = innovationAdvice(question, docs); break;
     case 'majorAdvice': response = majorAdvice(question, docs); break;
+    case 'policyAdvice': response = policyAdvice(question, docs); break;
     default: response = generalAdvice(question, docs);
   }
   
@@ -218,5 +221,6 @@ export function getOfflineStatus() {
     topicCount: topics.length,
     literatureCount: literatures.length,
     competitionCount: competitions.length,
+    policyCount: policies.length,
   };
 }

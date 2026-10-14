@@ -203,6 +203,16 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
               </div>
             </div>
           ))}
+          <div>
+            <p className="text-xs text-gray-500 mb-1.5">📋 政策查询</p>
+            <div className="flex flex-wrap gap-2">
+              {['大创项目怎么申报', '创业有哪些补贴', '专利申请有资助吗', '挑战杯竞赛规则', '大学生创业税收优惠'].map((q) => (
+                <button key={q} onClick={() => sendMessage(q)} className="px-2.5 py-1 text-xs bg-jutu-50 text-jutu-700 rounded-lg border border-jutu-100 hover:bg-jutu-100 hover:border-jutu-200 transition-all">
+                  {q}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 

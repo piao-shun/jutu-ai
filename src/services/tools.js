@@ -2,6 +2,7 @@ import { topics } from '../data/topics.js';
 import { literatures } from '../data/literatures.js';
 import { competitions } from '../data/competitions.js';
 import { majors, fields } from '../data/majors.js';
+import { policies, policyCategories, policyLevels } from '../data/policies.js';
 import { calculateTopicSimilarity, findSimilarTopics } from '../utils/similarity.js';
 import { retrieve } from './rag.js';
 
@@ -84,6 +85,22 @@ export const TOOL_DEFINITIONS = [
       parameters: { type: 'object', properties: {} },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'search_policy',
+      description: '搜索科技创新相关政策。根据关键词返回相关政策文件，包含政策名称、级别、发布部门、核心内容、申报条件、资助额度等。',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: '搜索关键词（如：大创、挑战杯、创业补贴、专利、税收优惠等）' },
+          level: { type: 'string', enum: ['国家级', '省级', '校级'], description: '政策级别筛选（可选）' },
+          category: { type: 'string', description: '政策类别筛选（可选，如：大创项目、挑战杯、税收优惠等）' },
+        },
+        required: ['query'],
+      },
+    },
+  },
 ];
 
 export async function executeTool(name, args) {
@@ -100,6 +117,8 @@ export async function executeTool(name, args) {
       return execAnalyzeNovelty(args);
     case 'get_majors_and_fields':
       return execGetMajorsAndFields();
+    case 'search_policy':
+      return execSearchPolicy(args);
     default:
       return { error: `未知工具: ${name}` };
   }
@@ -231,4 +250,36 @@ function execAnalyzeNovelty({ title, keywords = [] }) {
 
 function execGetMajorsAndFields() {
   return { majors, fields };
+}
+function execSearchPolicy({ query, level, category }) {
+  let result = policies;
+  if (level) result = result.filter((p) => p.level === level);
+  if (category) result = result.filter((p) => p.category === category);
+  if (query) {
+    const q = query.toLowerCase();
+    result = result.filter(
+      (p) =>
+        p.title.toLowerCase().includes(q) ||
+        p.summary.toLowerCase().includes(q) ||
+        p.content.toLowerCase().includes(q) ||
+        p.tags.some((t) => t.toLowerCase().includes(q)) ||
+        p.category.toLowerCase().includes(q)
+    );
+  }
+  return {
+    total: result.length,
+    policies: result.slice(0, 5).map((p) => ({
+      id: p.id,
+      title: p.title,
+      level: p.level,
+      category: p.category,
+      issuer: p.issuer,
+      year: p.year,
+      deadline: p.deadline,
+      summary: p.summary,
+      keyPoints: p.keyPoints,
+      eligibility: p.eligibility,
+      funding: p.funding,
+    })),
+  };
 }

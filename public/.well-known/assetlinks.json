@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "sh.surge.jutu_ai.twa",
+        "sha256_cert_fingerprints": ["69:82:34:71:C2:1C:BD:B7:C5:42:AA:84:3F:D1:A9:AC:53:A3:70:CD:AD:22:5E:10:7A:46:AC:9F:14:4A:AE:B5"]
+      }
+    }]
