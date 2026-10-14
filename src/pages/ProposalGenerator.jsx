@@ -38,6 +38,9 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
   const [showPreview, setShowPreview] = useState(false);
   const [showList, setShowList] = useState(false);
   const [showScore, setShowScore] = useState(false);
+  const [showImages, setShowImages] = useState(false);
+  const [imageQuery, setImageQuery] = useState('');
+  const [imageResults, setImageResults] = useState([]);
   const [editingId, setEditingId] = useState(null);
 
   function buildPrefill(topic) {
@@ -116,6 +119,21 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
     if (confirm('确定删除此申报书？')) {
       setProposals(proposals.filter((p) => p.id !== id));
     }
+  };
+
+  const searchImages = () => {
+    const q = imageQuery.trim() || data.projectName || 'technology';
+    const keywords = encodeURIComponent(q.replace(/\s+/g, ',').toLowerCase());
+    const results = [];
+    for (let i = 0; i < 9; i++) {
+      const seed = Math.floor(Math.random() * 10000);
+      results.push({
+        id: `img-${i}`,
+        url: `https://loremflickr.com/800/600/${keywords}?lock=${seed}`,
+        thumbnail: `https://loremflickr.com/320/240/${keywords}?lock=${seed}`,
+      });
+    }
+    setImageResults(results);
   };
 
   const nextStep = () => setCurrentStep((s) => Math.min(STEPS.length - 1, s + 1));
@@ -300,6 +318,9 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
             <button onClick={() => setShowScore(true)} className="px-4 py-2 text-sm text-green-600 bg-green-50 rounded-lg border border-green-200 hover:bg-green-100 transition-all">
               📊 评分
             </button>
+            <button onClick={() => { setImageQuery(data.projectName || ''); setShowImages(true); }} className="px-4 py-2 text-sm text-purple-600 bg-purple-50 rounded-lg border border-purple-200 hover:bg-purple-100 transition-all">
+              🖼 配图
+            </button>
             {currentStep < STEPS.length - 1 ? (
               <button onClick={nextStep} className="px-4 py-2 text-sm text-white bg-jutu-500 rounded-lg hover:bg-jutu-600 transition-all">
                 下一步 →
@@ -319,6 +340,59 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
 
       <Modal open={showScore} onClose={() => setShowScore(false)} title="初赛评分标准" maxWidth="max-w-3xl">
         <RubricScorer data={data} onClose={() => setShowScore(false)} />
+      </Modal>
+
+      <Modal open={showImages} onClose={() => setShowImages(false)} title="🖼 查找配图" maxWidth="max-w-3xl">
+        <div className="space-y-4">
+          <div className="flex gap-2">
+            <input
+              value={imageQuery}
+              onChange={(e) => setImageQuery(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && searchImages()}
+              className="input flex-1"
+              placeholder="输入关键词搜索图片（如：人工智能、创新创业、团队合作）"
+            />
+            <button onClick={searchImages} className="px-4 py-2 text-sm text-white bg-jutu-500 rounded-lg hover:bg-jutu-600">
+              搜索
+            </button>
+          </div>
+          {imageResults.length === 0 ? (
+            <div className="text-center text-gray-400 py-8">
+              <p className="text-4xl mb-2">🖼</p>
+              <p>输入关键词，为你的申报书查找配图</p>
+              <p className="text-xs mt-2">提示：试试搜索与项目相关的关键词</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-3">
+              {imageResults.map((img) => (
+                <div key={img.id} className="space-y-1">
+                  <a href={img.url} target="_blank" rel="noopener noreferrer" className="block rounded-lg overflow-hidden border border-gray-200 hover:border-jutu-300 transition-all">
+                    <img src={img.thumbnail} alt="搜索结果" className="w-full h-32 object-cover" loading="lazy" />
+                  </a>
+                  <div className="flex gap-1">
+                    <button
+                      onClick={() => { navigator.clipboard?.writeText(img.url); alert('图片链接已复制！可在Word中粘贴使用。'); }}
+                      className="flex-1 px-2 py-1 text-xs text-blue-600 bg-blue-50 rounded border border-blue-200 hover:bg-blue-100"
+                    >
+                      复制链接
+                    </button>
+                    <button
+                      onClick={() => window.open(img.url, '_blank')}
+                      className="flex-1 px-2 py-1 text-xs text-gray-600 bg-gray-50 rounded border border-gray-200 hover:bg-gray-100"
+                    >
+                      查看大图
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {imageResults.length > 0 && (
+            <p className="text-xs text-gray-400 text-center">
+              💡 点击图片可查看大图，复制链接可在 Word 文档中插入图片
+            </p>
+          )}
+        </div>
       </Modal>
 
       <Modal open={showList} onClose={() => setShowList(false)} title={`已保存的申报书 (${proposals.length})`} maxWidth="max-w-2xl">

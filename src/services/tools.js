@@ -101,6 +101,21 @@ export const TOOL_DEFINITIONS = [
       },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'search_image',
+      description: '搜索与关键词相关的图片，用于商业计划书、申报书等文档配图。返回多张相关图片的URL和预览信息。',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: '图片搜索关键词（中英文均可，如：人工智能、education、startup、technology等）' },
+          count: { type: 'number', description: '返回图片数量（默认6，最多12）' },
+        },
+        required: ['query'],
+      },
+    },
+  },
 ];
 
 export async function executeTool(name, args) {
@@ -119,6 +134,8 @@ export async function executeTool(name, args) {
       return execGetMajorsAndFields();
     case 'search_policy':
       return execSearchPolicy(args);
+    case 'search_image':
+      return execSearchImage(args);
     default:
       return { error: `未知工具: ${name}` };
   }
@@ -281,5 +298,28 @@ function execSearchPolicy({ query, level, category }) {
       eligibility: p.eligibility,
       funding: p.funding,
     })),
+  };
+}
+function execSearchImage({ query, count = 6 }) {
+  const num = Math.min(count, 12);
+  const keywords = query.replace(/\s+/g, ',').toLowerCase();
+  const images = [];
+
+  for (let i = 0; i < num; i++) {
+    const seed = Math.floor(Math.random() * 10000);
+    images.push({
+      id: `img-${i}`,
+      url: `https://loremflickr.com/800/600/${keywords}?lock=${seed}`,
+      thumbnail: `https://loremflickr.com/320/240/${keywords}?lock=${seed}`,
+      source: 'Flickr',
+      keyword: query,
+    });
+  }
+
+  return {
+    total: images.length,
+    query,
+    images,
+    tip: '点击图片可查看大图，长按可保存。这些图片来自 Flickr 开放图库，可用于文档配图。',
   };
 }

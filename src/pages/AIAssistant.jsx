@@ -38,6 +38,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
         time: new Date().toISOString(),
         sources: result.sources,
         toolsUsed: result.toolsUsed,
+        images: result.images,
         offline: true,
       };
       setChatHistory((prev) => [...prev, aiMsg]);
@@ -213,6 +214,16 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
               ))}
             </div>
           </div>
+          <div>
+            <p className="text-xs text-gray-500 mb-1.5">🖼 图片搜索</p>
+            <div className="flex flex-wrap gap-2">
+              {['查找人工智能图片', '查找创新创业图片', '查找科技竞赛图片', '查找团队合作图片'].map((q) => (
+                <button key={q} onClick={() => sendMessage(q)} className="px-2.5 py-1 text-xs bg-jutu-50 text-jutu-700 rounded-lg border border-jutu-100 hover:bg-jutu-100 hover:border-jutu-200 transition-all">
+                  {q}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -237,6 +248,15 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
                   </span>
                 )}
                 <p className="text-sm whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+                {msg.images && msg.images.length > 0 && (
+                  <div className="grid grid-cols-3 gap-2 mt-3">
+                    {msg.images.map((img, ii) => (
+                      <a key={ii} href={img.url} target="_blank" rel="noopener noreferrer" className="block rounded-lg overflow-hidden border border-gray-200 hover:border-jutu-300 transition-all">
+                        <img src={img.thumbnail || img.url} alt={img.keyword || '搜索图片'} className="w-full h-24 object-cover" loading="lazy" />
+                      </a>
+                    ))}
+                  </div>
+                )}
                 {msg.toolsUsed && msg.toolsUsed.length > 0 && (
                   <div className="flex flex-wrap gap-1 mt-2 pt-2 border-t border-gray-100">
                     {msg.toolsUsed.map((t, ti) => (

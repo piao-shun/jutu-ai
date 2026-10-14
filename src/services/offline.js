@@ -17,6 +17,7 @@ const QUESTION_PATTERNS = [
   { pattern: /创新|TRIZ|设计思维/, handler: 'innovationAdvice' },
   { pattern: /专业|计算机|通信|机械|电子|自动化/, handler: 'majorAdvice' },
   { pattern: /政策|补贴|资助|经费|奖励|税收|专利|知识产权|扶持|基金|贷款|报销|保研|学分|孵化/, handler: 'policyAdvice' },
+  { pattern: /图片|配图|插图|找图|搜图|image|图库/, handler: 'imageAdvice' },
 ];
 
 function matchKnowledge(question) {
@@ -172,7 +173,31 @@ function generalAdvice(question, docs) {
     return response;
   }
   
-  return `我可以帮你解决以下方面的问题：\n\n🎯 **选题方法**：如何找选题、判断价值、避免重复\n📝 **申报书写作**：各部分写法、创新点提炼\n📚 **文献检索**：检索方法、查重分析\n🏆 **竞赛选择**：各竞赛区别、含金量\n👥 **团队组建**：分工、协作、冲突处理\n🎤 **答辩准备**：PPT制作、常见问题\n💡 **创新方法**：TRIZ、设计思维\n📋 **政策查询**：大创、挑战杯、创业补贴、专利资助等\n\n请选择一个方向提问，或直接输入你的问题。`;
+  return `我可以帮你解决以下方面的问题：\n\n🎯 **选题方法**：如何找选题、判断价值、避免重复\n📝 **申报书写作**：各部分写法、创新点提炼\n📚 **文献检索**：检索方法、查重分析\n🏆 **竞赛选择**：各竞赛区别、含金量\n👥 **团队组建**：分工、协作、冲突处理\n🎤 **答辩准备**：PPT制作、常见问题\n💡 **创新方法**：TRIZ、设计思维\n📋 **政策查询**：大创、挑战杯、创业补贴、专利资助等\n🖼 **图片搜索**：为商业计划书、申报书查找配图\n\n请选择一个方向提问，或直接输入你的问题。`;
+}
+
+function imageAdvice(question, docs) {
+  const keywords = question.replace(/图片|配图|插图|找图|搜图|image|图库|帮忙|查找|一下|的|吗|呢/g, '').trim() || 'technology';
+
+  const images = [];
+  for (let i = 0; i < 6; i++) {
+    const seed = Math.floor(Math.random() * 10000);
+    images.push({
+      id: `img-${i}`,
+      url: `https://loremflickr.com/800/600/${encodeURIComponent(keywords)}?lock=${seed}`,
+      thumbnail: `https://loremflickr.com/320/240/${encodeURIComponent(keywords)}?lock=${seed}`,
+    });
+  }
+
+  let response = `🖼 **为你找到与「${keywords}」相关的图片：**\n\n`;
+  response += `可在申报书编辑中点击"插入图片"使用这些图片。\n\n`;
+  response += `**图片列表：**\n`;
+  for (const img of images) {
+    response += `![${keywords}](${img.thumbnail})\n`;
+  }
+  response += `\n💡 提示：在申报书生成器中，点击「📊 评分」旁边的「🖼 配图」按钮可直接搜索并插入图片到文档中。`;
+
+  return { content: response, images, sources: [], toolsUsed: ['search_image'] };
 }
 
 export function offlineAnswer(question, userProfile) {
@@ -198,7 +223,12 @@ export function offlineAnswer(question, userProfile) {
     case 'innovationAdvice': response = innovationAdvice(question, docs); break;
     case 'majorAdvice': response = majorAdvice(question, docs); break;
     case 'policyAdvice': response = policyAdvice(question, docs); break;
+    case 'imageAdvice': response = imageAdvice(question, docs); break;
     default: response = generalAdvice(question, docs);
+  }
+  
+  if (typeof response === 'object' && response.images) {
+    return response;
   }
   
   if (userProfile && userProfile.major && handler === 'topicAdvice') {
