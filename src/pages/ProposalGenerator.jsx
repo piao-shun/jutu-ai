@@ -7,6 +7,7 @@ import TagInput from '../components/TagInput.jsx';
 import { competitions } from '../data/competitions.js';
 import { generateId } from '../utils/text.js';
 import { exportToWord, exportToPdf } from '../utils/exportProposal.js';
+import RubricScorer from '../components/RubricScorer.jsx';
 
 const STEPS = ['基本信息', '项目背景', '研究目标', '创新点', '研究方案', '预期成果', '进度安排', '团队信息'];
 
@@ -36,6 +37,7 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
   const [data, setData] = useState(prefillTopic ? buildPrefill(prefillTopic) : EMPTY_PROPOSAL);
   const [showPreview, setShowPreview] = useState(false);
   const [showList, setShowList] = useState(false);
+  const [showScore, setShowScore] = useState(false);
   const [editingId, setEditingId] = useState(null);
 
   function buildPrefill(topic) {
@@ -295,6 +297,9 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
             <button onClick={() => exportToWord(data)} className="px-4 py-2 text-sm text-blue-600 bg-blue-50 rounded-lg border border-blue-200 hover:bg-blue-100 transition-all">
               📄 Word
             </button>
+            <button onClick={() => setShowScore(true)} className="px-4 py-2 text-sm text-green-600 bg-green-50 rounded-lg border border-green-200 hover:bg-green-100 transition-all">
+              📊 评分
+            </button>
             {currentStep < STEPS.length - 1 ? (
               <button onClick={nextStep} className="px-4 py-2 text-sm text-white bg-jutu-500 rounded-lg hover:bg-jutu-600 transition-all">
                 下一步 →
@@ -312,6 +317,10 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
         <ProposalPreview data={data} />
       </Modal>
 
+      <Modal open={showScore} onClose={() => setShowScore(false)} title="申报书评分" maxWidth="max-w-3xl">
+        <RubricScorer data={data} onClose={() => setShowScore(false)} />
+      </Modal>
+
       <Modal open={showList} onClose={() => setShowList(false)} title={`已保存的申报书 (${proposals.length})`} maxWidth="max-w-2xl">
         {proposals.length === 0 ? (
           <p className="text-center text-gray-400 py-8">还没有保存的申报书</p>
@@ -325,6 +334,7 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
                 </div>
                 <div className="flex gap-2">
                   <button onClick={() => loadProposal(p)} className="px-3 py-1 text-xs text-jutu-600 bg-white rounded border border-jutu-200 hover:bg-jutu-50">编辑</button>
+                  <button onClick={() => { setData(p); setShowScore(true); }} className="px-3 py-1 text-xs text-green-600 bg-white rounded border border-green-200 hover:bg-green-50">评分</button>
                   <button onClick={() => exportToWord(p)} className="px-3 py-1 text-xs text-blue-600 bg-white rounded border border-blue-200 hover:bg-blue-50">Word</button>
                   <button onClick={() => exportToPdf(p)} className="px-3 py-1 text-xs text-red-500 bg-white rounded border border-red-200 hover:bg-red-50">PDF</button>
                   <button onClick={() => deleteProposal(p.id)} className="px-3 py-1 text-xs text-red-500 bg-white rounded border border-red-200 hover:bg-red-50">删除</button>
