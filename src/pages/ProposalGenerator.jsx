@@ -6,6 +6,7 @@ import ProgressBar from '../components/ProgressBar.jsx';
 import TagInput from '../components/TagInput.jsx';
 import { competitions } from '../data/competitions.js';
 import { generateId } from '../utils/text.js';
+import { exportToWord, exportToPdf } from '../utils/exportProposal.js';
 
 const STEPS = ['基本信息', '项目背景', '研究目标', '创新点', '研究方案', '预期成果', '进度安排', '团队信息'];
 
@@ -291,6 +292,9 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
             <button onClick={() => setShowPreview(true)} className="px-4 py-2 text-sm text-jutu-600 bg-jutu-50 rounded-lg border border-jutu-200 hover:bg-jutu-100 transition-all">
               👁 预览
             </button>
+            <button onClick={() => exportToWord(data)} className="px-4 py-2 text-sm text-blue-600 bg-blue-50 rounded-lg border border-blue-200 hover:bg-blue-100 transition-all">
+              📄 Word
+            </button>
             {currentStep < STEPS.length - 1 ? (
               <button onClick={nextStep} className="px-4 py-2 text-sm text-white bg-jutu-500 rounded-lg hover:bg-jutu-600 transition-all">
                 下一步 →
@@ -321,6 +325,8 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
                 </div>
                 <div className="flex gap-2">
                   <button onClick={() => loadProposal(p)} className="px-3 py-1 text-xs text-jutu-600 bg-white rounded border border-jutu-200 hover:bg-jutu-50">编辑</button>
+                  <button onClick={() => exportToWord(p)} className="px-3 py-1 text-xs text-blue-600 bg-white rounded border border-blue-200 hover:bg-blue-50">Word</button>
+                  <button onClick={() => exportToPdf(p)} className="px-3 py-1 text-xs text-red-500 bg-white rounded border border-red-200 hover:bg-red-50">PDF</button>
                   <button onClick={() => deleteProposal(p.id)} className="px-3 py-1 text-xs text-red-500 bg-white rounded border border-red-200 hover:bg-red-50">删除</button>
                 </div>
               </div>
@@ -394,8 +400,9 @@ function ProposalPreview({ data }) {
         </table>
         <p className="mt-2"><b>指导老师：</b>{data.advisor || '未填'}</p>
       </Section>
-      <div className="text-center pt-4">
-        <button onClick={() => window.print()} className="px-6 py-2 text-white bg-jutu-500 rounded-lg hover:bg-jutu-600 transition-all">🖨 打印导出</button>
+      <div className="text-center pt-4 space-x-3">
+        <button onClick={() => exportToWord(data)} className="px-6 py-2 text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-all">📄 导出 Word</button>
+        <button onClick={() => exportToPdf(data)} className="px-6 py-2 text-white bg-red-500 rounded-lg hover:bg-red-600 transition-all">📑 导出 PDF</button>
       </div>
     </div>
   );
