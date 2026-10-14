@@ -317,7 +317,7 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
         <ProposalPreview data={data} />
       </Modal>
 
-      <Modal open={showScore} onClose={() => setShowScore(false)} title="申报书评分" maxWidth="max-w-3xl">
+      <Modal open={showScore} onClose={() => setShowScore(false)} title="初赛评分标准" maxWidth="max-w-3xl">
         <RubricScorer data={data} onClose={() => setShowScore(false)} />
       </Modal>
 

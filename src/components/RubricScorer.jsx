@@ -8,12 +8,11 @@ export default function RubricScorer({ data, onClose }) {
 
   function autoScore(d) {
     const s = {};
+    s.functionality = calcCompleteness(d);
+    s.codearts_usage = 75;
     s.innovation = d.innovations?.filter(i => i.point).length >= 2 ? 75 : 50;
-    s.feasibility = d.techRoute && d.researchMethod ? 70 : 40;
-    s.application = d.outcomeEffect ? 65 : 40;
-    s.completeness = calcCompleteness(d);
-    s.team = d.members?.filter(m => m.name).length >= 2 ? 70 : 40;
-    s.schedule = d.schedule?.filter(s => s.time).length >= 3 ? 70 : 40;
+    s.tech_quality = d.techRoute && d.researchMethod ? 70 : 40;
+    s.delivery = d.projectName && d.background ? 70 : 40;
     return s;
   }
 
@@ -65,7 +64,7 @@ export default function RubricScorer({ data, onClose }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-lg font-bold text-dark-800">📊 申报书评分</h3>
+        <h3 className="text-lg font-bold text-dark-800">📊 初赛评分标准（总分100分）</h3>
         {onClose && (
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600">✕</button>
         )}
