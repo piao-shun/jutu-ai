@@ -155,32 +155,32 @@
 ## 📸 功能截图
 
 ### 首页仪表盘（含竞赛倒计时）
-![首页仪表盘](./screenshots/dashboard.png)
+![首页仪表盘](./screenshots/dashboard_new.png)
 
 > 仪表盘顶部展示竞赛截止倒计时（挑战杯 ⚠️ 紧急高亮），下方为快捷入口、科创足迹统计、推荐竞赛卡片
 
 ### 选题推荐
-![选题推荐](./screenshots/topic.png)
+![选题推荐](./screenshots/topic_new.png)
 
 > 按专业/难度/方向筛选课题，每个课题展示匹配度评分，可一键收藏或直接生成申报书
 
 ### 申报书生成器（含配图 + 评分）
-![申报书生成器](./screenshots/proposal.png)
+![申报书生成器](./screenshots/proposal_new.png)
 
 > 分步向导引导填写，支持 AI 辅助生成、配图搜索插入、按官方标准 5 维度评分（ECharts 雷达图）、Word/PDF 导出
 
 ### 文献检索
-![文献检索](./screenshots/literature.png)
+![文献检索](./screenshots/literature_new.png)
 
 > 关键词检索 + 语义相似度推荐，文献分类标签与收藏管理
 
 ### AI 助手（垂直智能体）
-![AI助手](./screenshots/ai.png)
+![AI助手](./screenshots/ai_new.png)
 
 > 8 工具调用可视化 + RAG 知识来源展示 + 流式打字效果 + 追问建议胶囊 + 语音输入
 
 ### 个人中心
-![个人中心](./screenshots/profile.png)
+![个人中心](./screenshots/profile_new.png)
 
 > 用户画像设置（专业、年级、兴趣方向），影响选题推荐和 AI 对话的个性化
 
