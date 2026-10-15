@@ -3,6 +3,9 @@ import { knowledgeBase, knowledgeCategories } from '../data/knowledge.js';
 import { runAgent } from '../services/agent.js';
 import { offlineAnswer } from '../services/offline.js';
 import { hasApiKey, getConfig, saveConfig } from '../config/ai.js';
+import { getFollowUpSuggestions } from '../utils/followUp.js';
+import { isSpeechSupported, startListening, stopListening } from '../utils/speech.js';
+import Modal from '../components/Modal.jsx';
 
 const TOOL_LABELS = {
   search_topics: { icon: '🎯', label: '搜索选题' },
@@ -11,6 +14,8 @@ const TOOL_LABELS = {
   generate_proposal_outline: { icon: '📝', label: '生成申报大纲' },
   analyze_novelty: { icon: '🔍', label: '查重分析' },
   get_majors_and_fields: { icon: '📋', label: '获取专业列表' },
+  search_policy: { icon: '📄', label: '政策检索' },
+  search_image: { icon: '🖼', label: '图片搜索' },
   offline_rag: { icon: '🧠', label: '本地知识检索' },
 };
 
@@ -23,26 +28,44 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
   const [showSettings, setShowSettings] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [mode, setMode] = useState(hasApiKey() ? 'ai' : 'offline');
+  const [followUps, setFollowUps] = useState([]);
+  const [listening, setListening] = useState(false);
+  const [previewImage, setPreviewImage] = useState(null);
   const messagesEndRef = useRef(null);
+  const speechSupported = isSpeechSupported();
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [chatHistory, thinking, streamingText]);
 
-  const sendOffline = (msg) => {
-    setTimeout(() => {
-      const result = offlineAnswer(msg, userProfile);
-      const aiMsg = {
-        role: 'ai',
-        content: result.content,
-        time: new Date().toISOString(),
-        sources: result.sources,
-        toolsUsed: result.toolsUsed,
-        images: result.images,
-        offline: true,
-      };
-      setChatHistory((prev) => [...prev, aiMsg]);
-      setThinking(false);
+  const sendOffline = async (msg) => {
+    setTimeout(async () => {
+      try {
+        const result = await offlineAnswer(msg, userProfile);
+        const aiMsg = {
+          role: 'ai',
+          content: result.content,
+          time: new Date().toISOString(),
+          sources: result.sources,
+          toolsUsed: result.toolsUsed,
+          images: result.images,
+          offline: true,
+        };
+        setChatHistory((prev) => [...prev, aiMsg]);
+        setFollowUps(getFollowUpSuggestions(msg));
+      } catch (e) {
+        setChatHistory((prev) => [...prev, {
+          role: 'ai',
+          content: `⚠️ 处理出错：${e.message}`,
+          time: new Date().toISOString(),
+          error: true,
+        }]);
+      } finally {
+        setThinking(false);
+        setStreamingText('');
+        setToolCalls([]);
+        setCurrentPhase('');
+      }
     }, 500);
   };
 
@@ -57,6 +80,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
     setStreamingText('');
     setToolCalls([]);
     setCurrentPhase('');
+    setFollowUps([]);
 
     if (mode === 'offline' || !hasApiKey()) {
       sendOffline(msg);
@@ -66,7 +90,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
     try {
       const result = await runAgent({
         query: msg,
-        chatHistory,
+        chatHistory: [...chatHistory, userMsg],
         userProfile,
         onToken: (token) => setStreamingText((prev) => prev + token),
         onToolCall: (tc) => {
@@ -90,12 +114,13 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
         reflection: result.reflection,
       };
       setChatHistory((prev) => [...prev, aiMsg]);
+      setFollowUps(getFollowUpSuggestions(msg));
     } catch (e) {
       if (e.shouldFallback || e.message === 'NO_API_KEY') {
         setToolCalls([]);
         setCurrentPhase('');
         setStreamingText('');
-        const result = offlineAnswer(msg, userProfile);
+        const result = await offlineAnswer(msg, userProfile);
         const aiMsg = {
           role: 'ai',
           content: `💡 ${e.message}\n\n──────────\n\n${result.content}`,
@@ -136,6 +161,24 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
 
   const quickQuestions = (category) => knowledgeBase.filter((k) => k.category === category).slice(0, 3);
   const clearHistory = () => { if (confirm('确定清空聊天记录？')) setChatHistory([]); };
+
+  const handleVoice = () => {
+    if (!speechSupported) return;
+    if (listening) {
+      stopListening();
+      setListening(false);
+    } else {
+      setListening(true);
+      startListening(
+        (text, isFinal) => {
+          setInput(text);
+          if (isFinal) setListening(false);
+        },
+        () => setListening(false),
+        () => setListening(false)
+      );
+    }
+  };
 
   return (
     <div className="space-y-4 animate-fade-in">
@@ -251,10 +294,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
                 {msg.images && msg.images.length > 0 && (
                   <div className="grid grid-cols-3 gap-2 mt-3">
                     {msg.images.map((img, ii) => (
-                      <div key={ii} className="block rounded-lg overflow-hidden border border-gray-200 hover:border-jutu-300 transition-all cursor-pointer" onClick={() => {
-                        const w = window.open();
-                        w.document.write(`<html><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#1a1a1a"><img src="${img.url}" style="max-width:100%;max-height:100%"/></body></html>`);
-                      }}>
+                      <div key={ii} className="block rounded-lg overflow-hidden border border-gray-200 hover:border-jutu-300 transition-all cursor-pointer" onClick={() => setPreviewImage(img)}>
                         <img src={img.thumbnail || img.url} alt={img.keyword || '搜索图片'} className="w-full h-24 object-cover" />
                       </div>
                     ))}
@@ -306,15 +346,38 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
               </div>
             </div>
           )}
+          {followUps.length > 0 && !thinking && (
+            <div className="flex flex-wrap gap-2 pt-2">
+              {followUps.map((s, i) => (
+                <button
+                  key={i}
+                  onClick={() => sendMessage(s)}
+                  className="px-3 py-1.5 text-xs bg-jutu-50 text-jutu-700 rounded-full border border-jutu-100 hover:bg-jutu-100 hover:border-jutu-200 transition-all"
+                >
+                  💡 {s}
+                </button>
+              ))}
+            </div>
+          )}
           <div ref={messagesEndRef} />
         </div>
         <div className="p-3 border-t border-gray-100 flex gap-2">
+          {speechSupported && (
+            <button
+              onClick={handleVoice}
+              disabled={thinking}
+              className={`px-3 py-2 rounded-lg transition-all disabled:opacity-50 ${listening ? 'bg-red-100 text-red-600 animate-pulse' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'}`}
+              title="语音输入"
+            >
+              {listening ? '🔴' : '🎤'}
+            </button>
+          )}
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && !thinking && sendMessage()}
             className="input flex-1"
-            placeholder="输入你的问题..."
+            placeholder={listening ? '正在听...' : '输入你的问题...'}
             disabled={thinking}
           />
           <button onClick={() => sendMessage()} disabled={thinking} className="px-5 py-2 text-white bg-jutu-500 rounded-lg hover:bg-jutu-600 transition-all disabled:opacity-50">
@@ -322,6 +385,20 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
           </button>
         </div>
       </div>
+
+      <Modal open={!!previewImage} onClose={() => setPreviewImage(null)} title="图片预览" maxWidth="max-w-3xl">
+        {previewImage && (
+          <div className="text-center">
+            <img src={previewImage.url} alt={previewImage.keyword || '图片预览'} className="max-w-full max-h-[70vh] mx-auto rounded-lg" />
+            <p className="text-sm text-gray-500 mt-3">
+              {previewImage.keyword} · 来源：{previewImage.source === 'svg' ? '程序生成示意图' : previewImage.source || '图库'}
+            </p>
+            <p className="text-xs text-gray-400 mt-1">
+              ⚠️ 这是示意图，正式提交请替换为项目真实照片
+            </p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

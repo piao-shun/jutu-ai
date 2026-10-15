@@ -136,7 +136,7 @@ export async function executeTool(name, args) {
     case 'search_policy':
       return execSearchPolicy(args);
     case 'search_image':
-      return execSearchImage(args);
+      return await execSearchImage(args);
     default:
       return { error: `未知工具: ${name}` };
   }
@@ -162,7 +162,7 @@ function execSearchTopics({ query, major, field, difficulty }) {
       difficulty: t.difficulty,
       innovations: t.innovations,
       skills: t.skills,
-      matchScore: t.matchScore,
+      matchScore: t.matchScore || 0,
     })),
   };
 }
@@ -301,12 +301,12 @@ function execSearchPolicy({ query, level, category }) {
     })),
   };
 }
-function execSearchImage({ query, count = 6 }) {
-  const images = searchImages(query, count);
+async function execSearchImage({ query, count = 6 }) {
+  const images = await searchImages(query, count);
   return {
     total: images.length,
     query,
     images,
-    tip: '点击图片可查看大图，长按可保存。这些图片来自公开图库，可用于文档配图。',
+    tip: '以上为程序生成的示意图（SVG），用于预览排版效果。正式提交申报书时请替换为项目真实照片或截图。',
   };
 }

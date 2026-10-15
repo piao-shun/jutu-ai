@@ -1,3 +1,30 @@
+function getUnsplashKey() {
+  return (typeof localStorage !== 'undefined' && localStorage.getItem('unsplash_key')) || '';
+}
+
+const categoryLabels = {
+  technology: '科技创新',
+  ai: '人工智能',
+  education: '教育学习',
+  startup: '创业孵化',
+  team: '团队协作',
+  innovation: '创新思维',
+  science: '科学研究',
+  business: '商业管理',
+  default: '图片素材',
+};
+
+const keywordMap = {
+  '人工智能|ai|机器学习|深度学习|算法': 'ai',
+  '科技|技术|tech|互联网|数字化|编程|代码': 'technology',
+  '教育|学习|学校|大学|教学|课程|学生': 'education',
+  '创业|startup|商业计划|融资|孵化': 'startup',
+  '团队|合作|协作|组队|分工': 'team',
+  '创新|innovation|创意|发明|设计': 'innovation',
+  '科学|科研|实验|研究|学术': 'science',
+  '商业|business|市场|营销|管理': 'business',
+};
+
 function buildSvg(category, label, index) {
   const themes = {
     technology: { c1: '#1e3a8a', c2: '#3b82f6' },
@@ -25,30 +52,7 @@ function buildSvg(category, label, index) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-const categoryLabels = {
-  technology: '科技创新',
-  ai: '人工智能',
-  education: '教育学习',
-  startup: '创业孵化',
-  team: '团队协作',
-  innovation: '创新思维',
-  science: '科学研究',
-  business: '商业管理',
-  default: '图片素材',
-};
-
-const keywordMap = {
-  '人工智能|ai|机器学习|深度学习|算法': 'ai',
-  '科技|技术|tech|互联网|数字化|编程|代码': 'technology',
-  '教育|学习|学校|大学|教学|课程|学生': 'education',
-  '创业|startup|商业计划|融资|孵化': 'startup',
-  '团队|合作|协作|组队|分工': 'team',
-  '创新|innovation|创意|发明|设计': 'innovation',
-  '科学|科研|实验|研究|学术': 'science',
-  '商业|business|市场|营销|管理': 'business',
-};
-
-export function searchImages(query, count = 6) {
+function fallbackImages(query, count) {
   let category = 'default';
   for (const [pattern, cat] of Object.entries(keywordMap)) {
     if (new RegExp(pattern, 'i').test(query)) {
@@ -56,22 +60,59 @@ export function searchImages(query, count = 6) {
       break;
     }
   }
-
   const label = categoryLabels[category] || categoryLabels.default;
   const num = Math.min(count, 6);
   const images = [];
-
   for (let i = 0; i < num; i++) {
     const svgUrl = buildSvg(category, label, i);
     images.push({
       id: `img-${i}`,
       url: svgUrl,
       thumbnail: svgUrl,
-      source: 'inline-svg',
+      source: 'svg',
       keyword: query,
       category,
     });
   }
-
   return images;
+}
+
+export async function searchImages(query, count = 6) {
+  const UNSPLASH_ACCESS_KEY = getUnsplashKey();
+  if (!UNSPLASH_ACCESS_KEY) {
+    return fallbackImages(query, count);
+  }
+
+  try {
+    const q = encodeURIComponent(query);
+    const res = await fetch(
+      `https://api.unsplash.com/search/photos?query=${q}&per_page=${count}&orientation=landscape`,
+      { headers: { Authorization: `Client-ID ${UNSPLASH_ACCESS_KEY}` } }
+    );
+    if (!res.ok) throw new Error(`API ${res.status}`);
+    const data = await res.json();
+    if (!data.results || data.results.length === 0) {
+      return fallbackImages(query, count);
+    }
+    return data.results.map((photo, i) => ({
+      id: `img-${i}`,
+      url: photo.urls.regular,
+      thumbnail: photo.urls.small,
+      source: 'Unsplash',
+      keyword: query,
+      photographer: photo.user?.name,
+    }));
+  } catch (e) {
+    return fallbackImages(query, count);
+  }
+}
+
+export function hasUnsplashKey() {
+  return !!getUnsplashKey();
+}
+
+export function setUnsplashKey(key) {
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem('unsplash_key', key);
+  }
 }

@@ -10,6 +10,7 @@ import WeeklyReport from './pages/WeeklyReport.jsx';
 import AIAssistant from './pages/AIAssistant.jsx';
 import Profile from './pages/Profile.jsx';
 import NotFound from './pages/NotFound.jsx';
+import FloatingAssistant from './components/FloatingAssistant.jsx';
 import { useLocalStorage } from './hooks/useLocalStorage.js';
 import { downloadJSON } from './utils/export.js';
 
@@ -142,7 +143,8 @@ export default function App() {
           {renderPage()}
         </div>
       </main>
-    </div>
+      </div>
+      <FloatingAssistant pageKey={activePage} userProfile={userProfile} proposals={proposals} />
     </ErrorBoundary>
   );
 }

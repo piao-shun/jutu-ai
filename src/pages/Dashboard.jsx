@@ -4,10 +4,25 @@ import FlameLogo from '../components/FlameLogo.jsx';
 import { quotes } from '../data/quotes.js';
 import { competitions } from '../data/competitions.js';
 
+const KEY_DATES = [
+  { name: '挑战杯', date: '2026-11-15', icon: '🏆', color: 'from-red-500 to-orange-600' },
+  { name: '互联网+校赛', date: '2027-05-15', icon: '🚀', color: 'from-jutu-500 to-amber-600' },
+  { name: '大创项目申报', date: '2027-04-15', icon: '💡', color: 'from-blue-500 to-cyan-600' },
+];
+
 export default function Dashboard({ onNavigate, stats }) {
   const quote = useMemo(() => {
     const idx = Math.floor(Math.random() * quotes.length);
     return quotes[idx];
+  }, []);
+
+  const countdowns = useMemo(() => {
+    const now = new Date();
+    return KEY_DATES.map((d) => {
+      const target = new Date(d.date);
+      const diff = Math.ceil((target - now) / (1000 * 60 * 60 * 24));
+      return { ...d, daysLeft: diff, isUrgent: diff <= 30 && diff > 0, isPast: diff <= 0 };
+    }).filter((d) => !d.isPast).sort((a, b) => a.daysLeft - b.daysLeft);
   }, []);
 
   const quickEntries = [
@@ -38,6 +53,27 @@ export default function Dashboard({ onNavigate, stats }) {
           <p className="text-jutu-100 text-sm mt-4">AI+行业方案｜智慧校园 · 让没有经验的同学也能迈出科创第一步</p>
         </div>
       </div>
+
+      {countdowns.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {countdowns.map((c) => (
+            <div key={c.name} className={`relative overflow-hidden rounded-xl p-5 text-white bg-gradient-to-br ${c.color} ${c.isUrgent ? 'ring-2 ring-red-300 animate-pulse' : ''}`}>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm opacity-90">{c.icon} {c.name}</p>
+                  <p className="text-3xl font-bold mt-1">
+                    {c.isUrgent ? '⚠️ ' : ''}{c.daysLeft} 天
+                  </p>
+                  <p className="text-xs opacity-80 mt-1">
+                    {c.isUrgent ? '即将截止，抓紧准备！' : '距截止日期'}
+                  </p>
+                </div>
+                <div className="text-5xl opacity-30">{c.icon}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div>
         <h2 className="text-lg font-bold text-dark-800 mb-3 flex items-center gap-2">

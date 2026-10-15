@@ -1,10 +1,14 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import EChart from './EChart.jsx';
 import { rubricDimensions, calculateTotalScore, getScoreLevel, getImprovementSuggestions } from '../data/rubrics.js';
 
 export default function RubricScorer({ data, onClose }) {
   const [scores, setScores] = useState(() => autoScore(data));
   const [showDetails, setShowDetails] = useState(false);
+
+  useEffect(() => {
+    setScores(autoScore(data));
+  }, [data]);
 
   function autoScore(d) {
     const s = {};

@@ -122,9 +122,9 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
     }
   };
 
-  const handleImageSearch = () => {
+  const handleImageSearch = async () => {
     const q = imageQuery.trim() || data.projectName || 'technology';
-    setImageResults(searchImages(q, 9));
+    setImageResults(await searchImages(q, 9));
   };
 
   const nextStep = () => setCurrentStep((s) => Math.min(STEPS.length - 1, s + 1));
