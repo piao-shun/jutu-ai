@@ -8,6 +8,7 @@ import { competitions } from '../data/competitions.js';
 import { generateId } from '../utils/text.js';
 import { exportToWord, exportToPdf } from '../utils/exportProposal.js';
 import RubricScorer from '../components/RubricScorer.jsx';
+import { searchImages } from '../data/imageLibrary.js';
 
 const STEPS = ['基本信息', '项目背景', '研究目标', '创新点', '研究方案', '预期成果', '进度安排', '团队信息'];
 
@@ -121,19 +122,9 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
     }
   };
 
-  const searchImages = () => {
+  const handleImageSearch = () => {
     const q = imageQuery.trim() || data.projectName || 'technology';
-    const keywords = encodeURIComponent(q.replace(/\s+/g, ',').toLowerCase());
-    const results = [];
-    for (let i = 0; i < 9; i++) {
-      const seed = Math.floor(Math.random() * 10000);
-      results.push({
-        id: `img-${i}`,
-        url: `https://loremflickr.com/800/600/${keywords}?lock=${seed}`,
-        thumbnail: `https://loremflickr.com/320/240/${keywords}?lock=${seed}`,
-      });
-    }
-    setImageResults(results);
+    setImageResults(searchImages(q, 9));
   };
 
   const nextStep = () => setCurrentStep((s) => Math.min(STEPS.length - 1, s + 1));
@@ -348,11 +339,11 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
             <input
               value={imageQuery}
               onChange={(e) => setImageQuery(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && searchImages()}
+              onKeyDown={(e) => e.key === 'Enter' && handleImageSearch()}
               className="input flex-1"
               placeholder="输入关键词搜索图片（如：人工智能、创新创业、团队合作）"
             />
-            <button onClick={searchImages} className="px-4 py-2 text-sm text-white bg-jutu-500 rounded-lg hover:bg-jutu-600">
+            <button onClick={handleImageSearch} className="px-4 py-2 text-sm text-white bg-jutu-500 rounded-lg hover:bg-jutu-600">
               搜索
             </button>
           </div>

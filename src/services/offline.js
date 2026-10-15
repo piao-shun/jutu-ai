@@ -4,6 +4,7 @@ import { topics } from '../data/topics.js';
 import { literatures } from '../data/literatures.js';
 import { competitions } from '../data/competitions.js';
 import { policies } from '../data/policies.js';
+import { searchImages } from '../data/imageLibrary.js';
 import { majors } from '../data/majors.js';
 import { tokenize, jaccardSimilarity } from '../utils/similarity.js';
 
@@ -178,16 +179,7 @@ function generalAdvice(question, docs) {
 
 function imageAdvice(question, docs) {
   const keywords = question.replace(/图片|配图|插图|找图|搜图|image|图库|帮忙|查找|一下|的|吗|呢/g, '').trim() || 'technology';
-
-  const images = [];
-  for (let i = 0; i < 6; i++) {
-    const seed = Math.floor(Math.random() * 10000);
-    images.push({
-      id: `img-${i}`,
-      url: `https://loremflickr.com/800/600/${encodeURIComponent(keywords)}?lock=${seed}`,
-      thumbnail: `https://loremflickr.com/320/240/${encodeURIComponent(keywords)}?lock=${seed}`,
-    });
-  }
+  const images = searchImages(keywords, 6);
 
   let response = `🖼 **为你找到与「${keywords}」相关的图片：**\n\n`;
   response += `可在申报书编辑中点击"插入图片"使用这些图片。\n\n`;
@@ -195,7 +187,7 @@ function imageAdvice(question, docs) {
   for (const img of images) {
     response += `![${keywords}](${img.thumbnail})\n`;
   }
-  response += `\n💡 提示：在申报书生成器中，点击「📊 评分」旁边的「🖼 配图」按钮可直接搜索并插入图片到文档中。`;
+  response += `\n💡 提示：在申报书生成器中，点击「🖼 配图」按钮可直接搜索并插入图片到文档中。`;
 
   return { content: response, images, sources: [], toolsUsed: ['search_image'] };
 }

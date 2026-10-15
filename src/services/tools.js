@@ -3,6 +3,7 @@ import { literatures } from '../data/literatures.js';
 import { competitions } from '../data/competitions.js';
 import { majors, fields } from '../data/majors.js';
 import { policies, policyCategories, policyLevels } from '../data/policies.js';
+import { searchImages } from '../data/imageLibrary.js';
 import { calculateTopicSimilarity, findSimilarTopics } from '../utils/similarity.js';
 import { retrieve } from './rag.js';
 
@@ -301,25 +302,11 @@ function execSearchPolicy({ query, level, category }) {
   };
 }
 function execSearchImage({ query, count = 6 }) {
-  const num = Math.min(count, 12);
-  const keywords = query.replace(/\s+/g, ',').toLowerCase();
-  const images = [];
-
-  for (let i = 0; i < num; i++) {
-    const seed = Math.floor(Math.random() * 10000);
-    images.push({
-      id: `img-${i}`,
-      url: `https://loremflickr.com/800/600/${keywords}?lock=${seed}`,
-      thumbnail: `https://loremflickr.com/320/240/${keywords}?lock=${seed}`,
-      source: 'Flickr',
-      keyword: query,
-    });
-  }
-
+  const images = searchImages(query, count);
   return {
     total: images.length,
     query,
     images,
-    tip: '点击图片可查看大图，长按可保存。这些图片来自 Flickr 开放图库，可用于文档配图。',
+    tip: '点击图片可查看大图，长按可保存。这些图片来自公开图库，可用于文档配图。',
   };
 }
