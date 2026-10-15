@@ -1,19 +1,25 @@
-const PICSUM_BASE = 'https://picsum.photos';
+const categoryColors = {
+  technology: { bg: '1a56DB', text: 'ffffff' },
+  ai: { bg: '7c3aed', text: 'ffffff' },
+  education: { bg: '059669', text: 'ffffff' },
+  startup: { bg: 'ea580c', text: 'ffffff' },
+  team: { bg: '0284c7', text: 'ffffff' },
+  innovation: { bg: 'db2777', text: 'ffffff' },
+  science: { bg: '4f46e5', text: 'ffffff' },
+  business: { bg: 'b45309', text: 'ffffff' },
+  default: { bg: '6b7280', text: 'ffffff' },
+};
 
-function buildUrl(seed, w = 800, h = 600) {
-  return `${PICSUM_BASE}/seed/${seed}/${w}/${h}`;
-}
-
-const categorySeeds = {
-  technology: ['tech1', 'tech2', 'tech3', 'tech4', 'tech5', 'tech6', 'tech7', 'tech8', 'tech9'],
-  ai: ['ai1', 'ai2', 'ai3', 'ai4', 'ai5', 'ai6', 'ai7', 'ai8', 'ai9'],
-  education: ['edu1', 'edu2', 'edu3', 'edu4', 'edu5', 'edu6', 'edu7', 'edu8', 'edu9'],
-  startup: ['sup1', 'sup2', 'sup3', 'sup4', 'sup5', 'sup6', 'sup7', 'sup8', 'sup9'],
-  team: ['team1', 'team2', 'team3', 'team4', 'team5', 'team6', 'team7', 'team8', 'team9'],
-  innovation: ['inn1', 'inn2', 'inn3', 'inn4', 'inn5', 'inn6', 'inn7', 'inn8', 'inn9'],
-  science: ['sci1', 'sci2', 'sci3', 'sci4', 'sci5', 'sci6', 'sci7', 'sci8', 'sci9'],
-  business: ['biz1', 'biz2', 'biz3', 'biz4', 'biz5', 'biz6', 'biz7', 'biz8', 'biz9'],
-  default: ['def1', 'def2', 'def3', 'def4', 'def5', 'def6', 'def7', 'def8', 'def9'],
+const categoryLabels = {
+  technology: '科技创新',
+  ai: '人工智能',
+  education: '教育学习',
+  startup: '创业孵化',
+  team: '团队协作',
+  innovation: '创新思维',
+  science: '科学研究',
+  business: '商业管理',
+  default: '图片素材',
 };
 
 const keywordMap = {
@@ -36,16 +42,22 @@ export function searchImages(query, count = 6) {
     }
   }
 
-  const seeds = categorySeeds[category] || categorySeeds.default;
-  const num = Math.min(count, seeds.length);
-  const shuffled = [...seeds].sort(() => Math.random() - 0.5).slice(0, num);
+  const colors = categoryColors[category] || categoryColors.default;
+  const label = categoryLabels[category] || categoryLabels.default;
+  const num = Math.min(count, 6);
+  const images = [];
 
-  return shuffled.map((seed, i) => ({
-    id: `img-${i}`,
-    url: buildUrl(seed, 800, 600),
-    thumbnail: buildUrl(seed, 320, 240),
-    source: 'Picsum',
-    keyword: query,
-    category,
-  }));
+  for (let i = 0; i < num; i++) {
+    const text = encodeURIComponent(`${label} ${i + 1}`);
+    images.push({
+      id: `img-${i}`,
+      url: `https://placehold.co/800x600/${colors.bg}/${colors.text}/png?text=${text}`,
+      thumbnail: `https://placehold.co/320x240/${colors.bg}/${colors.text}/png?text=${text}`,
+      source: 'placeholder',
+      keyword: query,
+      category,
+    });
+  }
+
+  return images;
 }
