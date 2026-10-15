@@ -357,21 +357,32 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
             <div className="grid grid-cols-3 gap-3">
               {imageResults.map((img) => (
                 <div key={img.id} className="space-y-1">
-                  <a href={img.url} target="_blank" rel="noopener noreferrer" className="block rounded-lg overflow-hidden border border-gray-200 hover:border-jutu-300 transition-all">
-                    <img src={img.thumbnail} alt="搜索结果" className="w-full h-32 object-cover" loading="lazy" />
-                  </a>
+                  <div className="block rounded-lg overflow-hidden border border-gray-200 hover:border-jutu-300 transition-all cursor-pointer" onClick={() => {
+                    const w = window.open();
+                    w.document.write(`<html><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#1a1a1a"><img src="${img.url}" style="max-width:100%;max-height:100%"/></body></html>`);
+                  }}>
+                    <img src={img.thumbnail} alt={img.keyword || '配图'} className="w-full h-32 object-cover" />
+                  </div>
                   <div className="flex gap-1">
                     <button
-                      onClick={() => { navigator.clipboard?.writeText(img.url); alert('图片链接已复制！可在Word中粘贴使用。'); }}
+                      onClick={() => {
+                        const a = document.createElement('a');
+                        a.href = img.url;
+                        a.download = `${img.category || 'image'}-${img.id}.svg`;
+                        a.click();
+                      }}
                       className="flex-1 px-2 py-1 text-xs text-blue-600 bg-blue-50 rounded border border-blue-200 hover:bg-blue-100"
                     >
-                      复制链接
+                      下载
                     </button>
                     <button
-                      onClick={() => window.open(img.url, '_blank')}
+                      onClick={() => {
+                        const w = window.open();
+                        w.document.write(`<html><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#1a1a1a"><img src="${img.url}" style="max-width:100%;max-height:100%"/></body></html>`);
+                      }}
                       className="flex-1 px-2 py-1 text-xs text-gray-600 bg-gray-50 rounded border border-gray-200 hover:bg-gray-100"
                     >
-                      查看大图
+                      预览
                     </button>
                   </div>
                 </div>

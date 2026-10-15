@@ -251,9 +251,12 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
                 {msg.images && msg.images.length > 0 && (
                   <div className="grid grid-cols-3 gap-2 mt-3">
                     {msg.images.map((img, ii) => (
-                      <a key={ii} href={img.url} target="_blank" rel="noopener noreferrer" className="block rounded-lg overflow-hidden border border-gray-200 hover:border-jutu-300 transition-all">
-                        <img src={img.thumbnail || img.url} alt={img.keyword || '搜索图片'} className="w-full h-24 object-cover" loading="lazy" />
-                      </a>
+                      <div key={ii} className="block rounded-lg overflow-hidden border border-gray-200 hover:border-jutu-300 transition-all cursor-pointer" onClick={() => {
+                        const w = window.open();
+                        w.document.write(`<html><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#1a1a1a"><img src="${img.url}" style="max-width:100%;max-height:100%"/></body></html>`);
+                      }}>
+                        <img src={img.thumbnail || img.url} alt={img.keyword || '搜索图片'} className="w-full h-24 object-cover" />
+                      </div>
                     ))}
                   </div>
                 )}

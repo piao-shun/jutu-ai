@@ -1,14 +1,29 @@
-const categoryColors = {
-  technology: { bg: '1a56DB', text: 'ffffff' },
-  ai: { bg: '7c3aed', text: 'ffffff' },
-  education: { bg: '059669', text: 'ffffff' },
-  startup: { bg: 'ea580c', text: 'ffffff' },
-  team: { bg: '0284c7', text: 'ffffff' },
-  innovation: { bg: 'db2777', text: 'ffffff' },
-  science: { bg: '4f46e5', text: 'ffffff' },
-  business: { bg: 'b45309', text: 'ffffff' },
-  default: { bg: '6b7280', text: 'ffffff' },
-};
+function buildSvg(category, label, index) {
+  const themes = {
+    technology: { c1: '#1e3a8a', c2: '#3b82f6' },
+    ai: { c1: '#5b21b6', c2: '#8b5cf6' },
+    education: { c1: '#065f46', c2: '#10b981' },
+    startup: { c1: '#9a3412', c2: '#f97316' },
+    team: { c1: '#075985', c2: '#0ea5e9' },
+    innovation: { c1: '#831843', c2: '#ec4899' },
+    science: { c1: '#3730a3', c2: '#6366f1' },
+    business: { c1: '#78350f', c2: '#f59e0b' },
+    default: { c1: '#374151', c2: '#6b7280' },
+  };
+  const t = themes[category] || themes.default;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="${t.c1}"/><stop offset="1" stop-color="${t.c2}"/>
+</linearGradient></defs>
+<rect width="800" height="600" fill="url(#g)"/>
+<circle cx="400" cy="220" r="90" fill="rgba(255,255,255,0.12)"/>
+<circle cx="400" cy="220" r="50" fill="rgba(255,255,255,0.2)"/>
+<text x="400" y="400" font-size="38" text-anchor="middle" fill="white" font-family="sans-serif" font-weight="bold">${label}</text>
+<text x="400" y="450" font-size="22" text-anchor="middle" fill="rgba(255,255,255,0.7)" font-family="sans-serif">No.${index + 1}</text>
+<rect x="20" y="20" width="760" height="560" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="2" rx="12"/>
+</svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
 
 const categoryLabels = {
   technology: '科技创新',
@@ -42,18 +57,17 @@ export function searchImages(query, count = 6) {
     }
   }
 
-  const colors = categoryColors[category] || categoryColors.default;
   const label = categoryLabels[category] || categoryLabels.default;
   const num = Math.min(count, 6);
   const images = [];
 
   for (let i = 0; i < num; i++) {
-    const text = encodeURIComponent(`${label} ${i + 1}`);
+    const svgUrl = buildSvg(category, label, i);
     images.push({
       id: `img-${i}`,
-      url: `https://placehold.co/800x600/${colors.bg}/${colors.text}/png?text=${text}`,
-      thumbnail: `https://placehold.co/320x240/${colors.bg}/${colors.text}/png?text=${text}`,
-      source: 'placeholder',
+      url: svgUrl,
+      thumbnail: svgUrl,
+      source: 'inline-svg',
       keyword: query,
       category,
     });
