@@ -1,10 +1,19 @@
 export function tokenize(text) {
   if (!text) return [];
-  return text
-    .toLowerCase()
-    .replace(/[^\u4e00-\u9fa5a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter((t) => t.length > 0);
+  const cleaned = text.toLowerCase().replace(/[^\u4e00-\u9fa5a-z0-9\s]/g, ' ');
+  const tokens = [];
+  for (const part of cleaned.split(/\s+/)) {
+    if (!part) continue;
+    if (/[\u4e00-\u9fa5]/.test(part)) {
+      for (let i = 0; i < part.length - 1; i++) {
+        tokens.push(part.slice(i, i + 2));
+      }
+      if (part.length === 1) tokens.push(part);
+    } else {
+      tokens.push(part);
+    }
+  }
+  return tokens;
 }
 
 export function jaccardSimilarity(setA, setB) {

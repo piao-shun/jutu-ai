@@ -132,3 +132,8 @@ export const competitions = [
     deadline: '通常6月',
   },
 ];
+export const keyDates = [
+  { name: '挑战杯', date: '2026-11-15', icon: '🏆', color: 'from-red-500 to-orange-600' },
+  { name: '互联网+校赛', date: '2027-05-15', icon: '🚀', color: 'from-jutu-500 to-amber-600' },
+  { name: '大创项目申报', date: '2027-04-15', icon: '💡', color: 'from-blue-500 to-cyan-600' },
+];

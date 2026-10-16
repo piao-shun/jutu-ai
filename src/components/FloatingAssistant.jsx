@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { offlineAnswer } from '../services/offline.js';
 import { hasApiKey } from '../config/ai.js';
+import { runAgent } from '../services/agent.js';
 import { getFollowUpSuggestions } from '../utils/followUp.js';
 import { isSpeechSupported, startListening, stopListening, getIsListening } from '../utils/speech.js';
 
@@ -44,13 +45,39 @@ export default function FloatingAssistant({ pageKey, userProfile, proposals }) {
 
     try {
       const contextHint = `${ctx.hint}。用户专业：${userProfile?.major || '未设置'}`;
-      const result = await offlineAnswer(`${msg}\n（上下文：${contextHint}）`, userProfile);
-      setMessages((prev) => [...prev, {
-        role: 'ai',
-        content: result.content,
-        images: result.images,
-        offline: true,
-      }]);
+      const fullQuery = `${msg}\n（上下文：${contextHint}）`;
+
+      if (hasApiKey()) {
+        const result = await runAgent({
+          query: fullQuery,
+          chatHistory: messages,
+          userProfile,
+          onToken: (token) => {
+            setMessages((prev) => {
+              const last = prev[prev.length - 1];
+              if (last && last.role === 'ai' && last.streaming) {
+                return [...prev.slice(0, -1), { ...last, content: last.content + token }];
+              }
+              return [...prev, { role: 'ai', content: token, streaming: true }];
+            });
+          },
+        });
+        setMessages((prev) => {
+          const last = prev[prev.length - 1];
+          if (last && last.streaming) {
+            return [...prev.slice(0, -1), { role: 'ai', content: result.content || last.content, offline: false }];
+          }
+          return [...prev, { role: 'ai', content: result.content, offline: false }];
+        });
+      } else {
+        const result = await offlineAnswer(fullQuery, userProfile);
+        setMessages((prev) => [...prev, {
+          role: 'ai',
+          content: result.content,
+          images: result.images,
+          offline: true,
+        }]);
+      }
       setFollowUps(getFollowUpSuggestions(msg));
     } catch (e) {
       setMessages((prev) => [...prev, {

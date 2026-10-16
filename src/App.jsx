@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import FlameLogo from './components/FlameLogo.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import ThemeToggle from './components/ThemeToggle.jsx';
@@ -12,7 +12,10 @@ import Profile from './pages/Profile.jsx';
 import NotFound from './pages/NotFound.jsx';
 import FloatingAssistant from './components/FloatingAssistant.jsx';
 import { useLocalStorage } from './hooks/useLocalStorage.js';
-import { downloadJSON } from './utils/export.js';
+import { useHashRoute } from './hooks/useHashRoute.js';
+import { downloadJSON, importData, clearAllData } from './utils/export.js';
+
+const MAX_CHAT_HISTORY = 50;
 
 const NAV_ITEMS = [
   { key: 'dashboard', label: '首页', icon: '🏠' },
@@ -25,20 +28,55 @@ const NAV_ITEMS = [
 ];
 
 export default function App() {
-  const [activePage, setActivePage] = useState('dashboard');
+  const [activePage, navigateHash] = useHashRoute();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [prefillTopic, setPrefillTopic] = useState(null);
 
-  const [favoriteTopics, setFavoriteTopics] = useLocalStorage('jutu_favorite_topics', []);
-  const [proposals, setProposals] = useLocalStorage('jutu_proposals', []);
-  const [proposalDrafts, setProposalDrafts] = useLocalStorage('jutu_proposal_drafts', null);
-  const [favoriteLiteratures, setFavoriteLiteratures] = useLocalStorage('jutu_favorite_literatures', []);
-  const [weeklyReports, setWeeklyReports] = useLocalStorage('jutu_weekly_reports', []);
-  const [chatHistory, setChatHistory] = useLocalStorage('jutu_chat_history', []);
-  const [userProfile, setUserProfile] = useLocalStorage('jutu_user_profile', {
+  const [favoriteTopics, setFavoriteTopics, , errFavTopics] = useLocalStorage('jutu_favorite_topics', []);
+  const [proposals, setProposals, , errProposals] = useLocalStorage('jutu_proposals', []);
+  const [proposalDrafts, setProposalDrafts, , errDrafts] = useLocalStorage('jutu_proposal_drafts', null);
+  const [favoriteLiteratures, setFavoriteLiteratures, , errFavLit] = useLocalStorage('jutu_favorite_literatures', []);
+  const [weeklyReports, setWeeklyReports, , errWeekly] = useLocalStorage('jutu_weekly_reports', []);
+  const [chatHistory, setChatHistoryRaw, , errChat] = useLocalStorage('jutu_chat_history', []);
+  const [userProfile, setUserProfile, , errProfile] = useLocalStorage('jutu_user_profile', {
     name: '', school: '', major: '', grade: '', studentId: '',
     interests: [], experiences: [],
   });
+
+  const hasStorageError = [errFavTopics, errProposals, errDrafts, errFavLit, errWeekly, errChat, errProfile].some(Boolean);
+
+  const setChatHistory = (updater) => {
+    setChatHistoryRaw((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      return next.length > MAX_CHAT_HISTORY ? next.slice(-MAX_CHAT_HISTORY) : next;
+    });
+  };
+
+  const fileInputRef = useRef(null);
+
+  const handleImport = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const count = importData(ev.target.result);
+        alert(`导入成功，恢复了 ${count} 项数据，即将刷新页面`);
+        window.location.reload();
+      } catch (err) {
+        alert(`导入失败：${err.message}`);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const handleClearData = () => {
+    if (confirm('确定清空所有数据？此操作不可撤销！')) {
+      clearAllData();
+      window.location.reload();
+    }
+  };
 
   const stats = {
     favoriteTopics: favoriteTopics.length,
@@ -57,11 +95,11 @@ export default function App() {
 
   const handleGenerateProposal = (topic) => {
     setPrefillTopic(topic);
-    setActivePage('proposal');
+    navigateHash('proposal');
   };
 
   const navigate = (key) => {
-    setActivePage(key);
+    navigateHash(key);
     setMobileMenuOpen(false);
     if (key !== 'proposal') setPrefillTopic(null);
   };
@@ -129,17 +167,38 @@ export default function App() {
             <ThemeToggle />
           </div>
           <p className="text-xs text-gray-500 text-center">一束微光亦可燎原</p>
-          <button
-            onClick={downloadJSON}
-            className="w-full mt-2 px-2 py-1 text-xs text-gray-400 hover:text-jutu-400 border border-white/10 rounded-lg hover:border-jutu-400/30 transition-all"
-          >
-            ⬇ 导出数据备份
-          </button>
+          <div className="flex gap-1.5 mt-2">
+            <button
+              onClick={downloadJSON}
+              className="flex-1 px-2 py-1 text-xs text-gray-400 hover:text-jutu-400 border border-white/10 rounded-lg hover:border-jutu-400/30 transition-all"
+            >
+              ⬇ 导出
+            </button>
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="flex-1 px-2 py-1 text-xs text-gray-400 hover:text-jutu-400 border border-white/10 rounded-lg hover:border-jutu-400/30 transition-all"
+            >
+              ⬆ 导入
+            </button>
+            <button
+              onClick={handleClearData}
+              className="flex-1 px-2 py-1 text-xs text-gray-400 hover:text-red-400 border border-white/10 rounded-lg hover:border-red-400/30 transition-all"
+            >
+              🗑 清空
+            </button>
+          </div>
+          <input ref={fileInputRef} type="file" accept="application/json" onChange={handleImport} className="hidden" />
         </div>
       </header>
 
       <main className="flex-1 p-4 md:p-6 overflow-x-hidden">
         <div className="max-w-6xl mx-auto">
+          {hasStorageError && (
+            <div className="mb-4 px-4 py-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-700 flex items-center gap-2">
+              <span>⚠️</span>
+              <span>本地存储空间不足，部分数据可能无法保存。建议导出备份后清理旧数据。</span>
+            </div>
+          )}
           {renderPage()}
         </div>
       </main>

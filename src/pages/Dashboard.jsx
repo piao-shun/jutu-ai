@@ -2,13 +2,7 @@ import { useMemo } from 'react';
 import Card from '../components/Card.jsx';
 import FlameLogo from '../components/FlameLogo.jsx';
 import { quotes } from '../data/quotes.js';
-import { competitions } from '../data/competitions.js';
-
-const KEY_DATES = [
-  { name: '挑战杯', date: '2026-11-15', icon: '🏆', color: 'from-red-500 to-orange-600' },
-  { name: '互联网+校赛', date: '2027-05-15', icon: '🚀', color: 'from-jutu-500 to-amber-600' },
-  { name: '大创项目申报', date: '2027-04-15', icon: '💡', color: 'from-blue-500 to-cyan-600' },
-];
+import { competitions, keyDates } from '../data/competitions.js';
 
 export default function Dashboard({ onNavigate, stats }) {
   const quote = useMemo(() => {
@@ -18,7 +12,7 @@ export default function Dashboard({ onNavigate, stats }) {
 
   const countdowns = useMemo(() => {
     const now = new Date();
-    return KEY_DATES.map((d) => {
+    return keyDates.map((d) => {
       const target = new Date(d.date);
       const diff = Math.ceil((target - now) / (1000 * 60 * 60 * 24));
       return { ...d, daysLeft: diff, isUrgent: diff <= 30 && diff > 0, isPast: diff <= 0 };

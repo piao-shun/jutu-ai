@@ -117,6 +117,26 @@ export const TOOL_DEFINITIONS = [
       },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'review_proposal',
+      description: '事实核验链。对申报书内容进行多维度核验，包括政策引用、竞赛信息、技术方案合理性、创新点实质性、团队完整性等，返回逐项核验结果和改进建议。',
+      parameters: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: '项目标题' },
+          background: { type: 'string', description: '研究背景' },
+          innovations: { type: 'array', items: { type: 'string' }, description: '创新点列表' },
+          techRoute: { type: 'string', description: '技术路线' },
+          competition: { type: 'string', description: '参赛竞赛名称' },
+          members: { type: 'array', items: { type: 'string' }, description: '团队成员姓名列表' },
+          schedule: { type: 'string', description: '进度安排描述' },
+        },
+        required: ['title'],
+      },
+    },
+  },
 ];
 
 export async function executeTool(name, args) {
@@ -137,6 +157,8 @@ export async function executeTool(name, args) {
       return execSearchPolicy(args);
     case 'search_image':
       return await execSearchImage(args);
+    case 'review_proposal':
+      return execReviewProposal(args);
     default:
       return { error: `未知工具: ${name}` };
   }
@@ -308,5 +330,119 @@ async function execSearchImage({ query, count = 6 }) {
     query,
     images,
     tip: '以上为程序生成的示意图（SVG），用于预览排版效果。正式提交申报书时请替换为项目真实照片或截图。',
+  };
+}
+function execReviewProposal({ title, background = '', innovations = [], techRoute = '', competition = '', members = [], schedule = '' }) {
+  const checks = [];
+
+  checks.push({
+    item: '标题完整性',
+    status: title && title.length >= 8 ? 'pass' : 'warn',
+    detail: title && title.length >= 8
+      ? `标题"${title}"长度合适`
+      : '标题过短，建议8字以上，体现技术+应用',
+  });
+
+  const bgWords = background ? background.length : 0;
+  checks.push({
+    item: '研究背景充分性',
+    status: bgWords >= 100 ? 'pass' : bgWords >= 50 ? 'warn' : 'error',
+    detail: bgWords >= 100
+      ? `背景描述${bgWords}字，内容充分`
+      : bgWords >= 50
+        ? `背景描述${bgWords}字，建议补充数据和现状分析`
+        : '研究背景过短或缺失，建议至少100字描述行业现状和问题',
+  });
+
+  const validInnovations = innovations.filter(i => i && i.length >= 5);
+  checks.push({
+    item: '创新点实质性',
+    status: validInnovations.length >= 2 ? 'pass' : validInnovations.length >= 1 ? 'warn' : 'error',
+    detail: validInnovations.length >= 2
+      ? `有${validInnovations.length}个实质性创新点`
+      : validInnovations.length >= 1
+        ? '仅1个创新点，建议至少2个'
+        : '缺少实质性创新点，每个至少5字描述',
+  });
+
+  const techKeywords = ['深度学习', '机器学习', '人工智能', '算法', '模型', '框架', '系统', '平台', '数据', '传感器', '嵌入式', '云', '大数据', '区块链', '物联网', 'API', 'React', 'Python', 'Java', 'C++'];
+  const hasTech = techKeywords.some(k => techRoute.toLowerCase().includes(k.toLowerCase()));
+  checks.push({
+    item: '技术方案具体性',
+    status: techRoute.length >= 30 && hasTech ? 'pass' : techRoute.length >= 20 ? 'warn' : 'error',
+    detail: techRoute.length >= 30 && hasTech
+      ? '技术路线包含具体技术名词，方案可行'
+      : techRoute.length >= 20
+        ? '技术路线较笼统，建议明确使用的技术栈和方法'
+        : '技术路线缺失或过短，需描述具体技术方案',
+  });
+
+  if (competition) {
+    const matchedComp = competitions.find(c =>
+      c.shortName === competition || c.name.includes(competition) || c.shortName.includes(competition)
+    );
+    checks.push({
+      item: '竞赛信息准确性',
+      status: matchedComp ? 'pass' : 'warn',
+      detail: matchedComp
+        ? `竞赛"${competition}"匹配成功：${matchedComp.name}`
+        : `未找到竞赛"${competition}"，请确认名称是否正确`,
+    });
+  }
+
+  const validMembers = members.filter(m => m && m.trim());
+  checks.push({
+    item: '团队完整性',
+    status: validMembers.length >= 2 ? 'pass' : validMembers.length >= 1 ? 'warn' : 'error',
+    detail: validMembers.length >= 2
+      ? `团队${validMembers.length}人，分工可行`
+      : validMembers.length >= 1
+        ? '仅1人，建议组建2-5人团队'
+        : '缺少团队成员信息',
+  });
+
+  checks.push({
+    item: '进度安排合理性',
+    status: schedule.length >= 20 ? 'pass' : schedule.length > 0 ? 'warn' : 'error',
+    detail: schedule.length >= 20
+      ? '进度安排有具体时间节点'
+      : schedule.length > 0
+        ? '进度安排较简略，建议按月划分'
+        : '缺少进度安排，需制定时间节点',
+  });
+
+  const policyKeywords = ['大创', '挑战杯', '互联网+', '蓝桥杯', '数学建模', '创业', '专利', '税收'];
+  const mentionedPolicies = policyKeywords.filter(k =>
+    (background + techRoute).toLowerCase().includes(k.toLowerCase())
+  );
+  const matchedPolicies = mentionedPolicies.map(k => {
+    const p = policies.find(p => p.title.includes(k) || p.category.includes(k) || p.tags.includes(k));
+    return p ? { keyword: k, title: p.title, level: p.level } : null;
+  }).filter(Boolean);
+
+  checks.push({
+    item: '政策引用核验',
+    status: matchedPolicies.length > 0 ? 'pass' : 'warn',
+    detail: matchedPolicies.length > 0
+      ? `引用了${matchedPolicies.length}条相关政策：${matchedPolicies.map(p => p.title).join('；')}`
+      : '未引用具体政策，建议关联大创、挑战杯等政策增强说服力',
+  });
+
+  const passed = checks.filter(c => c.status === 'pass').length;
+  const warnings = checks.filter(c => c.status === 'warn').length;
+  const errors = checks.filter(c => c.status === 'error').length;
+
+  return {
+    totalChecks: checks.length,
+    passed,
+    warnings,
+    errors,
+    checks,
+    overallStatus: errors > 0 ? '需修改' : warnings > 0 ? '基本通过' : '通过',
+    summary: errors > 0
+      ? `发现${errors}个问题需修改，${warnings}个警告`
+      : warnings > 0
+        ? `基本通过，有${warnings}个警告可优化`
+        : '所有核验项通过',
   };
 }

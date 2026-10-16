@@ -9,6 +9,7 @@ import { generateId } from '../utils/text.js';
 import { exportToWord, exportToPdf } from '../utils/exportProposal.js';
 import RubricScorer from '../components/RubricScorer.jsx';
 import { searchImages } from '../data/imageLibrary.js';
+import { executeTool } from '../services/tools.js';
 
 const STEPS = ['基本信息', '项目背景', '研究目标', '创新点', '研究方案', '预期成果', '进度安排', '团队信息'];
 
@@ -43,6 +44,9 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
   const [imageQuery, setImageQuery] = useState('');
   const [imageResults, setImageResults] = useState([]);
   const [editingId, setEditingId] = useState(null);
+  const [showReview, setShowReview] = useState(false);
+  const [reviewResult, setReviewResult] = useState(null);
+  const [reviewing, setReviewing] = useState(false);
 
   function buildPrefill(topic) {
     return {
@@ -125,6 +129,22 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
   const handleImageSearch = async () => {
     const q = imageQuery.trim() || data.projectName || 'technology';
     setImageResults(await searchImages(q, 9));
+  };
+
+  const handleReview = async () => {
+    setReviewing(true);
+    setShowReview(true);
+    const result = await executeTool('review_proposal', {
+      title: data.projectName,
+      background: data.background,
+      innovations: data.innovations.map(i => i.point).filter(Boolean),
+      techRoute: data.techRoute,
+      competition: data.competition,
+      members: data.members.map(m => m.name).filter(Boolean),
+      schedule: data.schedule.map(s => `${s.time} ${s.task}`).join(' '),
+    });
+    setReviewResult(result);
+    setReviewing(false);
   };
 
   const nextStep = () => setCurrentStep((s) => Math.min(STEPS.length - 1, s + 1));
@@ -309,6 +329,9 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
             <button onClick={() => setShowScore(true)} className="px-4 py-2 text-sm text-green-600 bg-green-50 rounded-lg border border-green-200 hover:bg-green-100 transition-all">
               📊 评分
             </button>
+            <button onClick={handleReview} className="px-4 py-2 text-sm text-amber-600 bg-amber-50 rounded-lg border border-amber-200 hover:bg-amber-100 transition-all">
+              🔍 核验
+            </button>
             <button onClick={() => { setImageQuery(data.projectName || ''); setShowImages(true); }} className="px-4 py-2 text-sm text-purple-600 bg-purple-50 rounded-lg border border-purple-200 hover:bg-purple-100 transition-all">
               🖼 配图
             </button>
@@ -331,6 +354,10 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
 
       <Modal open={showScore} onClose={() => setShowScore(false)} title="初赛评分标准" maxWidth="max-w-3xl">
         <RubricScorer data={data} onClose={() => setShowScore(false)} />
+      </Modal>
+
+      <Modal open={showReview} onClose={() => setShowReview(false)} title="🔍 事实核验链" maxWidth="max-w-2xl">
+        <ReviewResult result={reviewResult} reviewing={reviewing} />
       </Modal>
 
       <Modal open={showImages} onClose={() => setShowImages(false)} title="🖼 查找配图" maxWidth="max-w-3xl">
@@ -499,6 +526,65 @@ function Section({ title, children }) {
     <div className="space-y-1">
       <h3 className="font-bold text-dark-700 text-base mt-3 mb-1">{title}</h3>
       {children}
+    </div>
+  );
+}
+function ReviewResult({ result, reviewing }) {
+  if (reviewing) {
+    return (
+      <div className="text-center py-12">
+        <div className="text-4xl mb-3 animate-pulse">🔍</div>
+        <p className="text-gray-500">正在核验申报书内容...</p>
+      </div>
+    );
+  }
+
+  if (!result) {
+    return <p className="text-center text-gray-400 py-8">暂无核验结果</p>;
+  }
+
+  const statusConfig = {
+    pass: { icon: '✅', color: 'text-green-600', bg: 'bg-green-50', border: 'border-green-200' },
+    warn: { icon: '⚠️', color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200' },
+    error: { icon: '❌', color: 'text-red-500', bg: 'bg-red-50', border: 'border-red-200' },
+  };
+
+  const overallConfig = {
+    '通过': { color: 'text-green-600', bg: 'bg-green-100' },
+    '基本通过': { color: 'text-amber-600', bg: 'bg-amber-100' },
+    '需修改': { color: 'text-red-500', bg: 'bg-red-100' },
+  };
+
+  const oc = overallConfig[result.overallStatus] || overallConfig['需修改'];
+
+  return (
+    <div className="space-y-4">
+      <div className={`rounded-xl p-4 ${oc.bg} text-center`}>
+        <h3 className={`text-2xl font-bold ${oc.color}`}>{result.overallStatus}</h3>
+        <p className="text-sm text-gray-600 mt-1">{result.summary}</p>
+        <div className="flex justify-center gap-4 mt-3 text-sm">
+          <span className="text-green-600">✅ 通过 {result.passed}</span>
+          <span className="text-amber-600">⚠️ 警告 {result.warnings}</span>
+          <span className="text-red-500">❌ 错误 {result.errors}</span>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        {result.checks.map((check, i) => {
+          const sc = statusConfig[check.status] || statusConfig.warn;
+          return (
+            <div key={i} className={`p-3 rounded-lg border ${sc.border} ${sc.bg}`}>
+              <div className="flex items-start gap-2">
+                <span className="text-lg">{sc.icon}</span>
+                <div className="flex-1">
+                  <p className={`font-medium ${sc.color}`}>{check.item}</p>
+                  <p className="text-sm text-gray-600 mt-0.5">{check.detail}</p>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

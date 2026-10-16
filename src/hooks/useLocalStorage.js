@@ -10,15 +10,19 @@ export function useLocalStorage(key, initialValue) {
     }
   });
 
+  const [storageError, setStorageError] = useState(false);
+
   useEffect(() => {
     try {
       window.localStorage.setItem(key, JSON.stringify(value));
+      setStorageError(false);
     } catch {
-      // ignore
+      setStorageError(true);
+      console.warn(`LocalStorage 写入失败: ${key}，可能存储空间已满`);
     }
   }, [key, value]);
 
   const reset = useCallback(() => setValue(initialValue), [initialValue]);
 
-  return [value, setValue, reset];
+  return [value, setValue, reset, storageError];
 }
