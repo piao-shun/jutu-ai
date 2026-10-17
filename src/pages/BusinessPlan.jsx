@@ -8,6 +8,8 @@ import { generateField } from '../services/aiGenerate.js';
 import { exportToWord } from '../utils/exportProposal.js';
 import { generateId } from '../utils/text.js';
 import { EMPTY_BP, BP_STEPS, bpRubricDimensions, templateGenerateBP, calculateBPScore } from '../data/bpTemplates.js';
+import { reviewBP, formatBPForPreview } from '../services/bpReview.js';
+import ReviewChecklist from '../components/ReviewChecklist.jsx';
 import EChart from '../components/EChart.jsx';
 
 export default function BusinessPlan() {
@@ -19,6 +21,8 @@ export default function BusinessPlan() {
   const [plans, setPlans] = useLocalStorage('jutu_bp_plans', []);
   const [editingId, setEditingId] = useState(null);
   const [showList, setShowList] = useState(false);
+  const [bpReviewResult, setBpReviewResult] = useState(null);
+  const [showReview, setShowReview] = useState(false);
   const { showToast, confirm } = useUI();
 
   const update = (key, value) => setData((prev) => ({ ...prev, [key]: value }));
@@ -58,9 +62,28 @@ export default function BusinessPlan() {
       setPlans(plans.map((p) => (p.id === editingId ? { ...data, id: editingId, savedAt: new Date().toISOString() } : p)));
     } else {
       setPlans([...plans, { ...data, id: generateId(), savedAt: new Date().toISOString() }]);
+      setEditingId(null);
     }
-    showToast('商业计划书已保存', 'success');
+    const review = reviewBP(data);
+    setBpReviewResult(review);
+    if (review.errorCount > 0 || review.warnCount > 0) {
+      setShowReview(true);
+      showToast(`已保存。核验发现 ${review.errorCount} 个格式问题、${review.warnCount} 个改进项`, 'info');
+    } else {
+      showToast('已保存，格式核验全部通过 ✅', 'success');
+    }
   };
+
+  const runReview = () => {
+    if (!data.projectName) {
+      showToast('请先填写项目名称', 'error');
+      return;
+    }
+    const review = reviewBP(data);
+    setBpReviewResult(review);
+    setShowReview(true);
+  };
+
 
   const loadPlan = (p) => {
     const { id, savedAt, ...rest } = p;
@@ -93,6 +116,9 @@ export default function BusinessPlan() {
           <div className="flex gap-2">
             <button onClick={() => setShowList(true)} className="px-3 py-1.5 text-sm text-gray-600 bg-gray-50 rounded-lg border border-gray-200 hover:bg-gray-100 transition-all">
               📂 已保存 ({plans.length})
+            </button>
+            <button onClick={runReview} className="px-3 py-1.5 text-sm text-green-600 bg-green-50 rounded-lg border border-green-200 hover:bg-green-100 transition-all">
+              ✅ 格式核验
             </button>
             <button onClick={savePlan} className="px-3 py-1.5 text-sm text-white bg-jutu-500 rounded-lg hover:bg-jutu-600 transition-all">
               💾 保存
@@ -256,20 +282,38 @@ export default function BusinessPlan() {
         <div className="space-y-3 text-sm">
           <h3 className="text-lg font-bold text-center">{data.projectName || '未命名'}</h3>
           <p className="text-center text-gray-500">{data.slogan}</p>
-          {data.executiveSummary && <Section title="执行摘要">{data.executiveSummary}</Section>}
-          {data.background && <Section title="项目背景">{data.background}</Section>}
-          {data.productDesc && <Section title="产品与服务">{data.productDesc}</Section>}
-          {data.marketSize && <Section title="市场分析">{data.marketSize}</Section>}
-          {data.businessModel && <Section title="商业模式">{data.businessModel}</Section>}
-          {data.teamIntro && <Section title="团队介绍">{data.teamIntro}</Section>}
-          {data.financialYear1 && <Section title="财务预测">{data.financialYear1}</Section>}
-          {data.riskAnalysis && <Section title="风险分析">{data.riskAnalysis}</Section>}
-          {data.socialValue && <Section title="社会价值">{data.socialValue}</Section>}
+          <pre className="whitespace-pre-wrap font-sans text-sm text-gray-600 leading-relaxed">{formatBPForPreview(data)}</pre>
         </div>
       </Modal>
 
       <Modal open={showScore} onClose={() => setShowScore(false)} title="互联网+ BP 评分" maxWidth="max-w-2xl">
         <BPScoreChart scores={scores} total={total} />
+      </Modal>
+
+      <Modal open={showReview} onClose={() => { setShowReview(false); }} title="✅ 商业计划书格式核验" maxWidth="max-w-3xl">
+        {bpReviewResult && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-3 gap-3">
+              <div className="p-3 bg-green-50 rounded-lg text-center">
+                <div className="text-2xl font-bold text-green-600">{bpReviewResult.formatScore}</div>
+                <div className="text-xs text-gray-500">格式合规分</div>
+              </div>
+              <div className="p-3 bg-red-50 rounded-lg text-center">
+                <div className="text-2xl font-bold text-red-500">{bpReviewResult.errorCount}</div>
+                <div className="text-xs text-gray-500">格式问题</div>
+              </div>
+              <div className="p-3 bg-amber-50 rounded-lg text-center">
+                <div className="text-2xl font-bold text-amber-500">{bpReviewResult.warnCount}</div>
+                <div className="text-xs text-gray-500">改进建议</div>
+              </div>
+            </div>
+            {bpReviewResult.allPassed ? (
+              <p className="text-center text-green-600 py-4">✅ 全部通过！商业计划书格式和内容符合标准。</p>
+            ) : (
+              <ReviewChecklist review={bpReviewResult} onAiRewrite={handleAiGenerate} onClose={() => setShowReview(false)} />
+            )}
+          </div>
+        )}
       </Modal>
 
       <Modal open={showList} onClose={() => setShowList(false)} title={`已保存的商业计划书 (${plans.length})`} maxWidth="max-w-2xl">
