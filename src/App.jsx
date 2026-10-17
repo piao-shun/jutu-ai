@@ -5,6 +5,7 @@ import ThemeToggle from './components/ThemeToggle.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import TopicRecommend from './pages/TopicRecommend.jsx';
 import ProposalGenerator from './pages/ProposalGenerator.jsx';
+import BusinessPlan from './pages/BusinessPlan.jsx';
 import LiteratureSearch from './pages/LiteratureSearch.jsx';
 import WeeklyReport from './pages/WeeklyReport.jsx';
 import AIAssistant from './pages/AIAssistant.jsx';
@@ -23,6 +24,7 @@ const NAV_ITEMS = [
   { key: 'dashboard', label: '首页', icon: '🏠' },
   { key: 'topic', label: '选题推荐', icon: '🎯' },
   { key: 'proposal', label: '申报书', icon: '📝' },
+  { key: 'bp', label: '商业计划', icon: '📋' },
   { key: 'literature', label: '文献检索', icon: '📚' },
   { key: 'weekly', label: '周报管理', icon: '📊' },
   { key: 'defense', label: '模拟答辩', icon: '🎤' },
@@ -117,6 +119,8 @@ export default function App() {
         return <TopicRecommend favorites={favoriteTopics} onToggleFavorite={toggleFavoriteTopic} onGenerateProposal={handleGenerateProposal} />;
       case 'proposal':
         return <ProposalGenerator proposals={proposals} setProposals={setProposals} drafts={proposalDrafts} setDrafts={setProposalDrafts} prefillTopic={prefillTopic} />;
+      case 'bp':
+        return <BusinessPlan />;
       case 'literature':
         return <LiteratureSearch favorites={favoriteLiteratures} onToggleFavorite={toggleFavoriteLiterature} />;
       case 'weekly':
