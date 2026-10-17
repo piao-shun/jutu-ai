@@ -49,7 +49,7 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
   const [imageResults, setImageResults] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [showReview, setShowReview] = useState(false);
-  const [reviewResult, setReviewResult] = useState(null);
+
   const [reviewing, setReviewing] = useState(false);
   const [aiGenField, setAiGenField] = useState(null);
   const [reviewResult, setReviewResult] = useState(null);
