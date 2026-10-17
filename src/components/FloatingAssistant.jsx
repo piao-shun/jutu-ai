@@ -21,7 +21,9 @@ export default function FloatingAssistant({ pageKey, userProfile, proposals }) {
   const [thinking, setThinking] = useState(false);
   const [listening, setListening] = useState(false);
   const [followUps, setFollowUps] = useState([]);
+  const [pos, setPos] = useState(null);
   const scrollRef = useRef(null);
+  const dragRef = useRef({ dragging: false, startX: 0, startY: 0, moved: false });
 
   const ctx = PAGE_CONTEXT[pageKey] || PAGE_CONTEXT.dashboard;
   const speechSupported = isSpeechSupported();
@@ -113,6 +115,28 @@ export default function FloatingAssistant({ pageKey, userProfile, proposals }) {
     }
   };
 
+  const onPointerDown = (e) => {
+    dragRef.current = { dragging: true, startX: e.clientX, startY: e.clientY, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const onPointerMove = (e) => {
+    if (!dragRef.current.dragging) return;
+    const dx = e.clientX - dragRef.current.startX;
+    const dy = e.clientY - dragRef.current.startY;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragRef.current.moved = true;
+    const x = Math.max(8, Math.min(window.innerWidth - 64, e.clientX - 28));
+    const y = Math.max(8, Math.min(window.innerHeight - 64, e.clientY - 28));
+    setPos({ x, y });
+  };
+
+  const onPointerUp = (e) => {
+    const wasMoved = dragRef.current.moved;
+    dragRef.current.dragging = false;
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    if (!wasMoved) setOpen(true);
+  };
+
   return (
     <>
       {open && (
@@ -123,15 +147,19 @@ export default function FloatingAssistant({ pageKey, userProfile, proposals }) {
         className={`fixed z-50 transition-all duration-300 ${
           open
             ? 'bottom-0 right-0 left-0 md:left-auto md:w-96 md:bottom-6 md:right-6 md:rounded-2xl h-[70vh] md:h-[600px] md:shadow-2xl'
-            : 'bottom-6 right-6 w-14 h-14'
+            : 'w-14 h-14'
         } bg-white md:border border-t-2 border-jutu-200 rounded-t-2xl md:rounded-2xl shadow-2xl flex flex-col overflow-hidden`}
+        style={(!open && pos) ? { left: pos.x, top: pos.y, bottom: 'auto', right: 'auto' } : (!open ? { bottom: '1.5rem', right: '1.5rem' } : undefined)}
       >
         {!open ? (
           <button
-            onClick={() => setOpen(true)}
-            className="w-14 h-14 rounded-full bg-gradient-to-br from-jutu-500 to-jutu-600 text-white shadow-warm-lg flex items-center justify-center hover:scale-110 transition-transform"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            className="w-14 h-14 rounded-full bg-gradient-to-br from-jutu-500 to-jutu-600 text-white shadow-warm-lg flex items-center justify-center hover:scale-110 transition-transform touch-none cursor-grab active:cursor-grabbing"
+            aria-label="拖动或点击打开AI助手"
           >
-            <span className="text-2xl">🤖</span>
+            <span className="text-2xl" aria-hidden="true">🤖</span>
           </button>
         ) : (
           <>

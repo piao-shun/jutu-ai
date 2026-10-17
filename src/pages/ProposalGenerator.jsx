@@ -328,25 +328,27 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
           </div>
         )}
 
-        <div className="flex items-center justify-between mt-6 pt-4 border-t border-gray-100">
-          <button onClick={prevStep} disabled={currentStep === 0} className="px-4 py-2 text-sm text-gray-600 bg-gray-50 rounded-lg border border-gray-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-100 transition-all">
-            ← 上一步
-          </button>
-          <div className="flex gap-2">
-            <button onClick={() => setShowPreview(true)} className="px-4 py-2 text-sm text-jutu-600 bg-jutu-50 rounded-lg border border-jutu-200 hover:bg-jutu-100 transition-all">
+        <div className="mt-6 pt-4 border-t border-gray-100 space-y-3">
+          <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-hide">
+            <button onClick={() => setShowPreview(true)} className="flex-shrink-0 px-4 py-2 text-sm text-jutu-600 bg-jutu-50 rounded-lg border border-jutu-200 hover:bg-jutu-100 transition-all">
               👁 预览
             </button>
-            <button onClick={() => exportToWord(data)} className="px-4 py-2 text-sm text-blue-600 bg-blue-50 rounded-lg border border-blue-200 hover:bg-blue-100 transition-all">
+            <button onClick={() => exportToWord(data)} className="flex-shrink-0 px-4 py-2 text-sm text-blue-600 bg-blue-50 rounded-lg border border-blue-200 hover:bg-blue-100 transition-all">
               📄 Word
             </button>
-            <button onClick={() => setShowScore(true)} className="px-4 py-2 text-sm text-green-600 bg-green-50 rounded-lg border border-green-200 hover:bg-green-100 transition-all">
+            <button onClick={() => setShowScore(true)} className="flex-shrink-0 px-4 py-2 text-sm text-green-600 bg-green-50 rounded-lg border border-green-200 hover:bg-green-100 transition-all">
               📊 评分
             </button>
-            <button onClick={handleReview} className="px-4 py-2 text-sm text-amber-600 bg-amber-50 rounded-lg border border-amber-200 hover:bg-amber-100 transition-all">
+            <button onClick={handleReview} className="flex-shrink-0 px-4 py-2 text-sm text-amber-600 bg-amber-50 rounded-lg border border-amber-200 hover:bg-amber-100 transition-all">
               🔍 核验
             </button>
-            <button onClick={() => { setImageQuery(data.projectName || ''); setShowImages(true); }} className="px-4 py-2 text-sm text-purple-600 bg-purple-50 rounded-lg border border-purple-200 hover:bg-purple-100 transition-all">
+            <button onClick={() => { setImageQuery(data.projectName || ''); setShowImages(true); }} className="flex-shrink-0 px-4 py-2 text-sm text-purple-600 bg-purple-50 rounded-lg border border-purple-200 hover:bg-purple-100 transition-all">
               🖼 配图
+            </button>
+          </div>
+          <div className="flex items-center justify-between">
+            <button onClick={prevStep} disabled={currentStep === 0} className="px-4 py-2 text-sm text-gray-600 bg-gray-50 rounded-lg border border-gray-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-100 transition-all">
+              ← 上一步
             </button>
             {currentStep < STEPS.length - 1 ? (
               <button onClick={nextStep} className="px-4 py-2 text-sm text-white bg-jutu-500 rounded-lg hover:bg-jutu-600 transition-all">
