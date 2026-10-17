@@ -22,8 +22,9 @@ export default function FloatingAssistant({ pageKey, userProfile, proposals }) {
   const [listening, setListening] = useState(false);
   const [followUps, setFollowUps] = useState([]);
   const [pos, setPos] = useState(null);
+  const [dragging, setDragging] = useState(false);
   const scrollRef = useRef(null);
-  const dragRef = useRef({ dragging: false, startX: 0, startY: 0, moved: false });
+  const dragRef = useRef({ startX: 0, startY: 0, moved: false });
 
   const ctx = PAGE_CONTEXT[pageKey] || PAGE_CONTEXT.dashboard;
   const speechSupported = isSpeechSupported();
@@ -33,6 +34,37 @@ export default function FloatingAssistant({ pageKey, userProfile, proposals }) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages, thinking]);
+
+  useEffect(() => {
+    if (!dragging) return;
+    const onMove = (e) => {
+      const clientX = e.clientX ?? e.touches?.[0]?.clientX;
+      const clientY = e.clientY ?? e.touches?.[0]?.clientY;
+      if (clientX == null) return;
+      const dx = clientX - dragRef.current.startX;
+      const dy = clientY - dragRef.current.startY;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragRef.current.moved = true;
+      const x = Math.max(8, Math.min(window.innerWidth - 64, clientX - 28));
+      const y = Math.max(8, Math.min(window.innerHeight - 64, clientY - 28));
+      setPos({ x, y });
+    };
+    const onUp = () => {
+      const wasMoved = dragRef.current.moved;
+      dragRef.current.moved = false;
+      setDragging(false);
+      if (!wasMoved) setOpen(true);
+    };
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
+    document.addEventListener('touchmove', onMove, { passive: false });
+    document.addEventListener('touchend', onUp);
+    return () => {
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('touchmove', onMove);
+      document.removeEventListener('touchend', onUp);
+    };
+  }, [dragging]);
 
   if (pageKey === 'ai') return null;
 
@@ -116,25 +148,10 @@ export default function FloatingAssistant({ pageKey, userProfile, proposals }) {
   };
 
   const onPointerDown = (e) => {
-    dragRef.current = { dragging: true, startX: e.clientX, startY: e.clientY, moved: false };
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* noop */ }
-  };
-
-  const onPointerMove = (e) => {
-    if (!dragRef.current.dragging) return;
-    const dx = e.clientX - dragRef.current.startX;
-    const dy = e.clientY - dragRef.current.startY;
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragRef.current.moved = true;
-    const x = Math.max(8, Math.min(window.innerWidth - 64, e.clientX - 28));
-    const y = Math.max(8, Math.min(window.innerHeight - 64, e.clientY - 28));
-    setPos({ x, y });
-  };
-
-  const onPointerUp = (e) => {
-    const wasMoved = dragRef.current.moved;
-    dragRef.current.dragging = false;
-    try { e.currentTarget.releasePointerCapture?.(e.pointerId); } catch { /* noop */ }
-    if (!wasMoved) setOpen(true);
+    const clientX = e.clientX ?? e.touches?.[0]?.clientX;
+    const clientY = e.clientY ?? e.touches?.[0]?.clientY;
+    dragRef.current = { startX: clientX, startY: clientY, moved: false };
+    setDragging(true);
   };
 
   return (
@@ -154,8 +171,7 @@ export default function FloatingAssistant({ pageKey, userProfile, proposals }) {
         {!open ? (
           <button
             onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
+            onTouchStart={onPointerDown}
             className="w-14 h-14 rounded-full bg-gradient-to-br from-jutu-500 to-jutu-600 text-white shadow-warm-lg flex items-center justify-center hover:scale-110 transition-transform touch-none cursor-grab active:cursor-grabbing"
             style={{ touchAction: 'none' }}
             aria-label="拖动或点击打开AI助手"
