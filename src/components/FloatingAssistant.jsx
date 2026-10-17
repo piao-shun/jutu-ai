@@ -117,7 +117,7 @@ export default function FloatingAssistant({ pageKey, userProfile, proposals }) {
 
   const onPointerDown = (e) => {
     dragRef.current = { dragging: true, startX: e.clientX, startY: e.clientY, moved: false };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* noop */ }
   };
 
   const onPointerMove = (e) => {
@@ -133,7 +133,7 @@ export default function FloatingAssistant({ pageKey, userProfile, proposals }) {
   const onPointerUp = (e) => {
     const wasMoved = dragRef.current.moved;
     dragRef.current.dragging = false;
-    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    try { e.currentTarget.releasePointerCapture?.(e.pointerId); } catch { /* noop */ }
     if (!wasMoved) setOpen(true);
   };
 
@@ -157,6 +157,7 @@ export default function FloatingAssistant({ pageKey, userProfile, proposals }) {
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             className="w-14 h-14 rounded-full bg-gradient-to-br from-jutu-500 to-jutu-600 text-white shadow-warm-lg flex items-center justify-center hover:scale-110 transition-transform touch-none cursor-grab active:cursor-grabbing"
+            style={{ touchAction: 'none' }}
             aria-label="拖动或点击打开AI助手"
           >
             <span className="text-2xl" aria-hidden="true">🤖</span>

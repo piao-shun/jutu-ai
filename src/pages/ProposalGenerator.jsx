@@ -11,6 +11,7 @@ import { exportToWord, exportToPdf } from '../utils/exportProposal.js';
 import RubricScorer from '../components/RubricScorer.jsx';
 import { searchImages } from '../data/imageLibrary.js';
 import { executeTool } from '../services/tools.js';
+import { generateField, parseSpecificGoals } from '../services/aiGenerate.js';
 
 const STEPS = ['基本信息', '项目背景', '研究目标', '创新点', '研究方案', '预期成果', '进度安排', '团队信息'];
 
@@ -48,6 +49,7 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
   const [showReview, setShowReview] = useState(false);
   const [reviewResult, setReviewResult] = useState(null);
   const [reviewing, setReviewing] = useState(false);
+  const [aiGenField, setAiGenField] = useState(null);
   const { showToast, confirm } = useUI();
 
   function buildPrefill(topic) {
@@ -163,6 +165,33 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
   const nextStep = () => setCurrentStep((s) => Math.min(STEPS.length - 1, s + 1));
   const prevStep = () => setCurrentStep((s) => Math.max(0, s - 1));
 
+  const handleAiGenerate = async (fieldKey) => {
+    if (aiGenField) return;
+    if (!data.projectName) {
+      showToast('请先填写项目名称，否则生成内容会过于泛化', 'error');
+      return;
+    }
+    setAiGenField(fieldKey);
+    try {
+      const { text, degraded, error } = await generateField(fieldKey, data);
+      if (fieldKey === 'specificGoals') {
+        const arr = parseSpecificGoals(text);
+        setData((prev) => ({ ...prev, specificGoals: arr }));
+      } else {
+        setData((prev) => ({ ...prev, [fieldKey]: text }));
+      }
+      if (degraded) {
+        showToast(error ? `AI 生成失败，已使用模板：${error}` : '未配置 API Key，已使用模板生成', 'info');
+      } else {
+        showToast('AI 生成完成', 'success');
+      }
+    } catch (err) {
+      showToast(`生成失败：${err.message}`, 'error');
+    } finally {
+      setAiGenField(null);
+    }
+  };
+
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="bg-gradient-to-r from-jutu-50 to-amber-50 rounded-xl p-6 border border-jutu-100">
@@ -212,13 +241,13 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
 
         {currentStep === 1 && (
           <div className="space-y-4">
-            <Field label="研究背景" hint="从行业现状和问题出发，用数据说明问题严重性">
+            <Field label="研究背景" hint="从行业现状和问题出发，用数据说明问题严重性" aiField="background" onAiGenerate={handleAiGenerate} aiLoading={aiGenField === 'background'}>
               <textarea value={data.background} onChange={(e) => update('background', e.target.value)} className="input" rows={4} placeholder="描述研究背景..." />
             </Field>
-            <Field label="问题描述" hint="聚焦要解决的具体问题">
+            <Field label="问题描述" hint="聚焦要解决的具体问题" aiField="problem" onAiGenerate={handleAiGenerate} aiLoading={aiGenField === 'problem'}>
               <textarea value={data.problem} onChange={(e) => update('problem', e.target.value)} className="input" rows={3} placeholder="描述要解决的问题..." />
             </Field>
-            <Field label="研究意义" hint="分理论意义和实际意义">
+            <Field label="研究意义" hint="分理论意义和实际意义" aiField="significance" onAiGenerate={handleAiGenerate} aiLoading={aiGenField === 'significance'}>
               <textarea value={data.significance} onChange={(e) => update('significance', e.target.value)} className="input" rows={3} placeholder="描述研究意义..." />
             </Field>
           </div>
@@ -226,10 +255,10 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
 
         {currentStep === 2 && (
           <div className="space-y-4">
-            <Field label="总体目标" hint="一句话概括">
+            <Field label="总体目标" hint="一句话概括" aiField="overallGoal" onAiGenerate={handleAiGenerate} aiLoading={aiGenField === 'overallGoal'}>
               <textarea value={data.overallGoal} onChange={(e) => update('overallGoal', e.target.value)} className="input" rows={2} placeholder="总体目标..." />
             </Field>
-            <Field label="具体目标" hint="可添加多个，尽量可量化">
+            <Field label="具体目标" hint="可添加多个，尽量可量化" aiField="specificGoals" onAiGenerate={handleAiGenerate} aiLoading={aiGenField === 'specificGoals'}>
               <div className="space-y-2">
                 {data.specificGoals.map((g, i) => (
                   <div key={i} className="flex gap-2">
@@ -265,13 +294,13 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
 
         {currentStep === 4 && (
           <div className="space-y-4">
-            <Field label="技术路线" hint="描述技术方案的整体路线，建议配技术路线图">
+            <Field label="技术路线" hint="描述技术方案的整体路线，建议配技术路线图" aiField="techRoute" onAiGenerate={handleAiGenerate} aiLoading={aiGenField === 'techRoute'}>
               <textarea value={data.techRoute} onChange={(e) => update('techRoute', e.target.value)} className="input" rows={4} placeholder="技术路线..." />
             </Field>
-            <Field label="研究方法">
+            <Field label="研究方法" aiField="researchMethod" onAiGenerate={handleAiGenerate} aiLoading={aiGenField === 'researchMethod'}>
               <textarea value={data.researchMethod} onChange={(e) => update('researchMethod', e.target.value)} className="input" rows={2} placeholder="研究方法..." />
             </Field>
-            <Field label="实施步骤">
+            <Field label="实施步骤" aiField="implSteps" onAiGenerate={handleAiGenerate} aiLoading={aiGenField === 'implSteps'}>
               <textarea value={data.implSteps} onChange={(e) => update('implSteps', e.target.value)} className="input" rows={4} placeholder="实施步骤..." />
             </Field>
           </div>
@@ -279,10 +308,10 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
 
         {currentStep === 5 && (
           <div className="space-y-4">
-            <Field label="成果形式" hint="如：原型系统、论文、专利、软著等">
+            <Field label="成果形式" hint="如：原型系统、论文、专利、软著等" aiField="outcomeForm" onAiGenerate={handleAiGenerate} aiLoading={aiGenField === 'outcomeForm'}>
               <textarea value={data.outcomeForm} onChange={(e) => update('outcomeForm', e.target.value)} className="input" rows={2} placeholder="成果形式..." />
             </Field>
-            <Field label="预期效果">
+            <Field label="预期效果" aiField="outcomeEffect" onAiGenerate={handleAiGenerate} aiLoading={aiGenField === 'outcomeEffect'}>
               <textarea value={data.outcomeEffect} onChange={(e) => update('outcomeEffect', e.target.value)} className="input" rows={3} placeholder="预期效果..." />
             </Field>
           </div>
@@ -469,10 +498,21 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
   );
 }
 
-function Field({ label, hint, children }) {
+function Field({ label, hint, children, aiField, onAiGenerate, aiLoading }) {
   return (
     <div>
-      <label className="text-sm font-medium text-dark-700 mb-1 block">{label}</label>
+      <div className="flex items-center justify-between mb-1">
+        <label className="text-sm font-medium text-dark-700">{label}</label>
+        {aiField && (
+          <button
+            onClick={() => onAiGenerate(aiField)}
+            disabled={aiLoading}
+            className="text-xs px-2 py-1 text-jutu-600 bg-jutu-50 rounded border border-jutu-200 hover:bg-jutu-100 disabled:opacity-50 transition-all flex items-center gap-1 flex-shrink-0"
+          >
+            {aiLoading ? '⏳ 生成中…' : '✨ AI 生成'}
+          </button>
+        )}
+      </div>
       {hint && <p className="text-xs text-gray-400 mb-2">💡 {hint}</p>}
       {children}
     </div>

@@ -2,6 +2,29 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/) 规范。
 
+## [1.4.0] - 2026-10-17
+
+### 新增
+- 申报书 AI 逐字段生成：10个字段支持 ✨AI 生成按钮，有 Key 走 LLM、无 Key 走模板降级
+- AI 生成超时保护（60s Promise.race）+ LLM 返回内容清洗（去代码块/前缀）
+- specificGoals AI 生成后自动解析回数组（防 P0 崩溃）
+- aiGenerate.js 单测覆盖（buildContext/templateGenerate/parseSpecificGoals）
+- 移动端非首页返回栏（← 返回 + 当前页面名）
+- GitHub Actions CI 守护（build + test）
+- 全局 UIContext Provider（Toast + Confirm），消除各页面重复实例
+
+### 修复
+- 申报书底部按钮移动端拥挤：功能按钮可水平滚动行 + 上一步/下一步独占一行
+- AI 悬浮球可拖拽（Pointer Events + touch-action:none + setPointerCapture try-catch）
+- RubricScorer「码道深度使用」恒75分 → 基于内容关键词真实评估
+- 答辩题库洗牌改 Fisher-Yates 无偏算法
+- API Key 空值保存校验 + toast 提示
+- 图标按钮 aria-label 无障碍提升
+
+### 变更
+- 删除死代码 useToast.jsx / useConfirm.jsx（功能迁至 UIContext.jsx）
+- Field 组件扩展可选 aiField/onAiGenerate/aiLoading props
+
 ## [1.3.0] - 2026-10-17
 
 ### 新增
