@@ -22,6 +22,7 @@ export default function Dashboard({ onNavigate, stats }) {
   const quickEntries = [
     { key: 'topic', title: '选题推荐', desc: '发现适合你的科创方向', icon: '🎯', color: 'from-jutu-400 to-jutu-600' },
     { key: 'proposal', title: '申报书生成', desc: '分步骤撰写完整申报书', icon: '📝', color: 'from-amber-400 to-orange-600' },
+    { key: 'bp', title: '商业计划书', desc: '互联网+/挑战杯 9步生成', icon: '📋', color: 'from-green-400 to-emerald-600' },
     { key: 'literature', title: '文献检索', desc: '查文献、查重、找灵感', icon: '📚', color: 'from-orange-400 to-red-500' },
     { key: 'weekly', title: '周报管理', desc: '记录进展、追踪进度', icon: '📊', color: 'from-yellow-400 to-jutu-500' },
   ];
