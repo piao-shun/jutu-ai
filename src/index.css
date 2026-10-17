@@ -2,6 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
+.scrollbar-hide { scrollbar-width: none; }
+.scrollbar-hide::-webkit-scrollbar { display: none; }
+
 @layer base {
   body {
     @apply bg-jutu-50/30 text-dark-800 antialiased;
