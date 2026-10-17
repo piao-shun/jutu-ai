@@ -8,11 +8,14 @@ import ProposalGenerator from './pages/ProposalGenerator.jsx';
 import LiteratureSearch from './pages/LiteratureSearch.jsx';
 import WeeklyReport from './pages/WeeklyReport.jsx';
 import AIAssistant from './pages/AIAssistant.jsx';
+import DefensePractice from './pages/DefensePractice.jsx';
 import Profile from './pages/Profile.jsx';
 import NotFound from './pages/NotFound.jsx';
 import FloatingAssistant from './components/FloatingAssistant.jsx';
 import { useLocalStorage } from './hooks/useLocalStorage.js';
 import { useHashRoute } from './hooks/useHashRoute.js';
+import { useConfirm } from './hooks/useConfirm.jsx';
+import { useToast } from './hooks/useToast.jsx';
 import { downloadJSON, importData, clearAllData } from './utils/export.js';
 
 const MAX_CHAT_HISTORY = 50;
@@ -23,6 +26,7 @@ const NAV_ITEMS = [
   { key: 'proposal', label: '申报书', icon: '📝' },
   { key: 'literature', label: '文献检索', icon: '📚' },
   { key: 'weekly', label: '周报管理', icon: '📊' },
+  { key: 'defense', label: '模拟答辩', icon: '🎤' },
   { key: 'ai', label: 'AI助手', icon: '🤖' },
   { key: 'profile', label: '个人中心', icon: '👤' },
 ];
@@ -31,6 +35,8 @@ export default function App() {
   const [activePage, navigateHash] = useHashRoute();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [prefillTopic, setPrefillTopic] = useState(null);
+  const [confirm, confirmModal] = useConfirm();
+  const [showToast, toastEl] = useToast();
 
   const [favoriteTopics, setFavoriteTopics, , errFavTopics] = useLocalStorage('jutu_favorite_topics', []);
   const [proposals, setProposals, , errProposals] = useLocalStorage('jutu_proposals', []);
@@ -61,18 +67,19 @@ export default function App() {
     reader.onload = (ev) => {
       try {
         const count = importData(ev.target.result);
-        alert(`导入成功，恢复了 ${count} 项数据，即将刷新页面`);
-        window.location.reload();
+        showToast(`导入成功，恢复了 ${count} 项数据`, 'success');
+        setTimeout(() => window.location.reload(), 1500);
       } catch (err) {
-        alert(`导入失败：${err.message}`);
+        showToast(`导入失败：${err.message}`, 'error');
       }
     };
     reader.readAsText(file);
     e.target.value = '';
   };
 
-  const handleClearData = () => {
-    if (confirm('确定清空所有数据？此操作不可撤销！')) {
+  const handleClearData = async () => {
+    const ok = await confirm('确定清空所有数据？此操作不可撤销！');
+    if (ok) {
       clearAllData();
       window.location.reload();
     }
@@ -116,6 +123,8 @@ export default function App() {
         return <LiteratureSearch favorites={favoriteLiteratures} onToggleFavorite={toggleFavoriteLiterature} />;
       case 'weekly':
         return <WeeklyReport reports={weeklyReports} setReports={setWeeklyReports} />;
+      case 'defense':
+        return <DefensePractice userProfile={userProfile} />;
       case 'ai':
         return <AIAssistant chatHistory={chatHistory} setChatHistory={setChatHistory} userProfile={userProfile} />;
       case 'profile':
@@ -161,12 +170,11 @@ export default function App() {
           ))}
         </nav>
 
-        <div className="p-4 border-t border-white/10 hidden md:block">
+        <div className="p-4 border-t border-white/10">
           <div className="flex items-center justify-between mb-2">
-            <p className="text-xs text-jutu-300 italic">炬火引路，奔赴征途</p>
+            <p className="text-xs text-jutu-300 italic hidden sm:block">炬火引路，奔赴征途</p>
             <ThemeToggle />
           </div>
-          <p className="text-xs text-gray-500 text-center">一束微光亦可燎原</p>
           <div className="flex gap-1.5 mt-2">
             <button
               onClick={downloadJSON}
@@ -204,6 +212,8 @@ export default function App() {
       </main>
       </div>
       <FloatingAssistant pageKey={activePage} userProfile={userProfile} proposals={proposals} />
+      {confirmModal}
+      {toastEl}
     </ErrorBoundary>
   );
 }

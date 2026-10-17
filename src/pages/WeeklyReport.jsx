@@ -3,6 +3,7 @@ import Card from '../components/Card.jsx';
 import Modal from '../components/Modal.jsx';
 import ProgressBar from '../components/ProgressBar.jsx';
 import EChart from '../components/EChart.jsx';
+import { useConfirm } from '../hooks/useConfirm.jsx';
 import { generateId } from '../utils/text.js';
 import { formatDate, getDateRange } from '../utils/date.js';
 
@@ -20,11 +21,19 @@ export default function WeeklyReport({ reports, setReports }) {
   const [editingId, setEditingId] = useState(null);
   const [data, setData] = useState(EMPTY_REPORT);
   const [detailReport, setDetailReport] = useState(null);
+  const [confirm, confirmModal] = useConfirm();
   const [showStats, setShowStats] = useState(false);
 
   const update = (key, value) => setData((prev) => ({ ...prev, [key]: value }));
   const updateArrayItem = (key, idx, field, value) => {
-    setData((prev) => ({ ...prev, [key]: prev[key].map((item, i) => (i === idx ? { ...item, [field]: value } : item)) }));
+    setData((prev) => ({
+      ...prev,
+      [key]: prev[key].map((item, i) => {
+        if (i !== idx) return item;
+        if (field === null || field === undefined) return value;
+        return { ...item, [field]: value };
+      }),
+    }));
   };
   const addArrayItem = (key, emptyItem) => setData((prev) => ({ ...prev, [key]: [...prev[key], emptyItem] }));
   const removeArrayItem = (key, idx) => setData((prev) => ({ ...prev, [key]: prev[key].filter((_, i) => i !== idx) }));
@@ -52,8 +61,8 @@ export default function WeeklyReport({ reports, setReports }) {
     setShowCreate(true);
   };
 
-  const deleteReport = (id) => {
-    if (confirm('确定删除此周报？')) setReports(reports.filter((r) => r.id !== id));
+  const deleteReport = async (id) => {
+    if (await confirm('确定删除此周报？')) setReports(reports.filter((r) => r.id !== id));
   };
 
   const sortedReports = useMemo(() => [...reports].sort((a, b) => b.weekNum - a.weekNum), [reports]);
@@ -250,6 +259,7 @@ export default function WeeklyReport({ reports, setReports }) {
           </div>
         )}
       </Modal>
+      {confirmModal}
     </div>
   );
 }

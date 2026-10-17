@@ -102,8 +102,7 @@ export function exportToPdf(data) {
   const html = buildProposalHtml(data);
   const win = window.open('', '_blank');
   if (!win) {
-    alert('请允许弹出窗口以导出PDF');
-    return;
+    return { success: false, error: '请允许弹出窗口以导出PDF' };
   }
   win.document.write(html);
   win.document.close();
@@ -111,4 +110,5 @@ export function exportToPdf(data) {
   setTimeout(() => {
     win.print();
   }, 500);
+  return { success: true };
 }

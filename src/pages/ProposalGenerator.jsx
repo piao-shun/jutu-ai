@@ -3,6 +3,8 @@ import Card from '../components/Card.jsx';
 import Modal from '../components/Modal.jsx';
 import StepWizard from '../components/StepWizard.jsx';
 import ProgressBar from '../components/ProgressBar.jsx';
+import { useConfirm } from '../hooks/useConfirm.jsx';
+import { useToast } from '../hooks/useToast.jsx';
 import TagInput from '../components/TagInput.jsx';
 import { competitions } from '../data/competitions.js';
 import { generateId } from '../utils/text.js';
@@ -47,6 +49,8 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
   const [showReview, setShowReview] = useState(false);
   const [reviewResult, setReviewResult] = useState(null);
   const [reviewing, setReviewing] = useState(false);
+  const [confirm, confirmModal] = useConfirm();
+  const [showToast, toastEl] = useToast();
 
   function buildPrefill(topic) {
     return {
@@ -79,7 +83,11 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
   const updateArrayItem = (key, idx, field, value) => {
     setData((prev) => ({
       ...prev,
-      [key]: prev[key].map((item, i) => (i === idx ? { ...item, [field]: value } : item)),
+      [key]: prev[key].map((item, i) => {
+        if (i !== idx) return item;
+        if (field === null || field === undefined) return value;
+        return { ...item, [field]: value };
+      }),
     }));
   };
 
@@ -93,12 +101,12 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
 
   const saveDraft = () => {
     setDrafts(data);
-    alert('草稿已保存！');
+    showToast('草稿已保存', 'success');
   };
 
   const saveProposal = () => {
     if (!data.projectName) {
-      alert('请先填写项目名称');
+      showToast('请先填写项目名称', 'error');
       return;
     }
     if (editingId) {
@@ -106,7 +114,7 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
     } else {
       setProposals([...proposals, { ...data, id: generateId(), savedAt: new Date().toISOString() }]);
     }
-    alert('申报书已保存！');
+    showToast('申报书已保存', 'success');
     setData(EMPTY_PROPOSAL);
     setCurrentStep(0);
     setEditingId(null);
@@ -120,8 +128,9 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
     setShowList(false);
   };
 
-  const deleteProposal = (id) => {
-    if (confirm('确定删除此申报书？')) {
+  const deleteProposal = async (id) => {
+    const ok = await confirm('确定删除此申报书？');
+    if (ok) {
       setProposals(proposals.filter((p) => p.id !== id));
     }
   };
@@ -134,17 +143,23 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
   const handleReview = async () => {
     setReviewing(true);
     setShowReview(true);
-    const result = await executeTool('review_proposal', {
-      title: data.projectName,
-      background: data.background,
-      innovations: data.innovations.map(i => i.point).filter(Boolean),
-      techRoute: data.techRoute,
-      competition: data.competition,
-      members: data.members.map(m => m.name).filter(Boolean),
-      schedule: data.schedule.map(s => `${s.time} ${s.task}`).join(' '),
-    });
-    setReviewResult(result);
-    setReviewing(false);
+    try {
+      const result = await executeTool('review_proposal', {
+        title: data.projectName,
+        background: data.background,
+        innovations: data.innovations.map(i => i.point).filter(Boolean),
+        techRoute: data.techRoute,
+        competition: data.competition,
+        members: data.members.map(m => m.name).filter(Boolean),
+        schedule: data.schedule.map(s => `${s.time} ${s.task}`).join(' '),
+      });
+      setReviewResult(result);
+    } catch (err) {
+      showToast(`核验失败：${err.message}`, 'error');
+      setShowReview(false);
+    } finally {
+      setReviewing(false);
+    }
   };
 
   const nextStep = () => setCurrentStep((s) => Math.min(STEPS.length - 1, s + 1));
@@ -386,6 +401,7 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
                 <div key={img.id} className="space-y-1">
                   <div className="block rounded-lg overflow-hidden border border-gray-200 hover:border-jutu-300 transition-all cursor-pointer" onClick={() => {
                     const w = window.open();
+                    if (!w) { showToast('请允许弹出窗口', 'error'); return; }
                     w.document.write(`<html><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#1a1a1a"><img src="${img.url}" style="max-width:100%;max-height:100%"/></body></html>`);
                   }}>
                     <img src={img.thumbnail} alt={img.keyword || '配图'} className="w-full h-32 object-cover" />
@@ -405,6 +421,7 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
                     <button
                       onClick={() => {
                         const w = window.open();
+                        if (!w) { showToast('请允许弹出窗口', 'error'); return; }
                         w.document.write(`<html><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#1a1a1a"><img src="${img.url}" style="max-width:100%;max-height:100%"/></body></html>`);
                       }}
                       className="flex-1 px-2 py-1 text-xs text-gray-600 bg-gray-50 rounded border border-gray-200 hover:bg-gray-100"
@@ -439,7 +456,7 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
                   <button onClick={() => loadProposal(p)} className="px-3 py-1 text-xs text-jutu-600 bg-white rounded border border-jutu-200 hover:bg-jutu-50">编辑</button>
                   <button onClick={() => { setData(p); setShowScore(true); }} className="px-3 py-1 text-xs text-green-600 bg-white rounded border border-green-200 hover:bg-green-50">评分</button>
                   <button onClick={() => exportToWord(p)} className="px-3 py-1 text-xs text-blue-600 bg-white rounded border border-blue-200 hover:bg-blue-50">Word</button>
-                  <button onClick={() => exportToPdf(p)} className="px-3 py-1 text-xs text-red-500 bg-white rounded border border-red-200 hover:bg-red-50">PDF</button>
+                  <button onClick={() => { const r = exportToPdf(p); if (r && !r.success) showToast(r.error, 'error'); }} className="px-3 py-1 text-xs text-red-500 bg-white rounded border border-red-200 hover:bg-red-50">PDF</button>
                   <button onClick={() => deleteProposal(p.id)} className="px-3 py-1 text-xs text-red-500 bg-white rounded border border-red-200 hover:bg-red-50">删除</button>
                 </div>
               </div>
@@ -447,6 +464,8 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
           </div>
         )}
       </Modal>
+      {confirmModal}
+      {toastEl}
     </div>
   );
 }
@@ -515,7 +534,7 @@ function ProposalPreview({ data }) {
       </Section>
       <div className="text-center pt-4 space-x-3">
         <button onClick={() => exportToWord(data)} className="px-6 py-2 text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-all">📄 导出 Word</button>
-        <button onClick={() => exportToPdf(data)} className="px-6 py-2 text-white bg-red-500 rounded-lg hover:bg-red-600 transition-all">📑 导出 PDF</button>
+        <button onClick={() => { const r = exportToPdf(data); if (r && !r.success) showToast(r.error, 'error'); }} className="px-6 py-2 text-white bg-red-500 rounded-lg hover:bg-red-600 transition-all">📑 导出 PDF</button>
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ import { knowledgeBase, knowledgeCategories } from '../data/knowledge.js';
 import { runAgent } from '../services/agent.js';
 import { offlineAnswer } from '../services/offline.js';
 import { hasApiKey, getConfig, saveConfig } from '../config/ai.js';
+import { useConfirm } from '../hooks/useConfirm.jsx';
 import { getFollowUpSuggestions } from '../utils/followUp.js';
 import { isSpeechSupported, startListening, stopListening } from '../utils/speech.js';
 import Modal from '../components/Modal.jsx';
@@ -28,6 +29,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
   const [showSettings, setShowSettings] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [mode, setMode] = useState(hasApiKey() ? 'ai' : 'offline');
+  const [confirm, confirmModal] = useConfirm();
   const [followUps, setFollowUps] = useState([]);
   const [listening, setListening] = useState(false);
   const [previewImage, setPreviewImage] = useState(null);
@@ -83,7 +85,14 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
     setFollowUps([]);
 
     if (mode === 'offline' || !hasApiKey()) {
-      sendOffline(msg);
+      try {
+        await sendOffline(msg);
+      } finally {
+        setThinking(false);
+        setStreamingText('');
+        setToolCalls([]);
+        setCurrentPhase('');
+      }
       return;
     }
 
@@ -120,17 +129,26 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
         setToolCalls([]);
         setCurrentPhase('');
         setStreamingText('');
-        const result = await offlineAnswer(msg, userProfile);
-        const aiMsg = {
-          role: 'ai',
-          content: `💡 ${e.message}\n\n──────────\n\n${result.content}`,
-          time: new Date().toISOString(),
-          sources: result.sources,
-          toolsUsed: result.toolsUsed,
-          offline: true,
-          fallback: true,
-        };
-        setChatHistory((prev) => [...prev, aiMsg]);
+        try {
+          const result = await offlineAnswer(msg, userProfile);
+          const aiMsg = {
+            role: 'ai',
+            content: `💡 ${e.message}\n\n──────────\n\n${result.content}`,
+            time: new Date().toISOString(),
+            sources: result.sources,
+            toolsUsed: result.toolsUsed,
+            offline: true,
+            fallback: true,
+          };
+          setChatHistory((prev) => [...prev, aiMsg]);
+        } catch (fallbackErr) {
+          setChatHistory((prev) => [...prev, {
+            role: 'ai',
+            content: `⚠️ 离线模式也出错了：${fallbackErr.message}`,
+            time: new Date().toISOString(),
+            error: true,
+          }]);
+        }
       } else {
         setChatHistory((prev) => [...prev, {
           role: 'ai',
@@ -160,7 +178,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
   };
 
   const quickQuestions = (category) => knowledgeBase.filter((k) => k.category === category).slice(0, 3);
-  const clearHistory = () => { if (confirm('确定清空聊天记录？')) setChatHistory([]); };
+  const clearHistory = async () => { const ok = await confirm('确定清空聊天记录？'); if (ok) setChatHistory([]); };
 
   const handleVoice = () => {
     if (!speechSupported) return;
@@ -375,7 +393,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && !thinking && sendMessage()}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !thinking) { e.preventDefault(); sendMessage(); } }}
             className="input flex-1"
             placeholder={listening ? '正在听...' : '输入你的问题...'}
             disabled={thinking}
@@ -399,6 +417,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
           </div>
         )}
       </Modal>
+      {confirmModal}
     </div>
   );
 }

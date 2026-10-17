@@ -119,7 +119,7 @@ describe('reflectOnAnswer 反思逻辑', () => {
   });
 
   it('中等长度答案无工具返回 medium quality', async () => {
-    callLLMMock.mockResolvedValue({ content: '这是一个中等长度的答案需要超过二十个字符才能不是low级别', tool_calls: null });
+    callLLMMock.mockResolvedValue({ content: '关于测试问题的回答，这个问题需要比较长的分析。根据测试结果，问题比较复杂，需要从多个角度来回答测试相关的内容。', tool_calls: null });
 
     const result = await runAgent({ query: '测试问题比较长', chatHistory: [], userProfile: null });
 

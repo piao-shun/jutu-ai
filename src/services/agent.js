@@ -98,25 +98,58 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
 
 async function reflectOnAnswer(query, answer, executedTools) {
   if (!answer || answer.length < 20) {
-    return { quality: 'low', suggestion: '回答过短，可能信息不足' };
+    return { quality: 'low', suggestion: '回答过短，可能信息不足', hasToolData: false, answerLength: answer?.length || 0, keywordCoverage: 0 };
   }
 
   const hasToolData = executedTools.length > 0;
-  const answersQuery = answer.length > 50;
+  const answerLen = answer.length;
 
-  let quality = 'good';
-  let suggestion = '';
+  const queryTokens = query.toLowerCase().split(/\s+/).filter((t) => t.length > 1);
+  const answerLower = answer.toLowerCase();
+  const matchedTokens = queryTokens.filter((t) => answerLower.includes(t));
 
-  if (!answersQuery) {
-    quality = 'medium';
-    suggestion = '回答可能不够详细';
+  const queryBigrams = [];
+  const qLower = query.toLowerCase();
+  for (let i = 0; i < qLower.length - 1; i++) {
+    const bg = qLower.slice(i, i + 2);
+    if (/[\u4e00-\u9fa5]/.test(bg)) queryBigrams.push(bg);
   }
-  if (!hasToolData && query.length > 10) {
+  const matchedBigrams = queryBigrams.filter((bg) => answerLower.includes(bg));
+  const bigramCoverage = queryBigrams.length > 0 ? matchedBigrams.length / queryBigrams.length : 0;
+  const keywordCoverage = queryTokens.length > 0
+    ? Math.max(matchedTokens.length / queryTokens.length, bigramCoverage)
+    : bigramCoverage;
+
+  const hasStructure = /[\n\r]\s*([•·\-\*\d]+[.)、])/.test(answer) || answer.includes('**');
+  const hasSources = answer.includes('来源') || answer.includes('参考') || answer.includes('根据');
+
+
+  let score = 0;
+  if (answerLen > 50) score += 1;
+  if (answerLen > 200) score += 1;
+  if (hasToolData) score += 2;
+  if (keywordCoverage > 0.3) score += 1;
+  if (keywordCoverage > 0.6) score += 1;
+  if (hasStructure) score += 1;
+  if (hasSources) score += 1;
+
+  let quality, suggestion;
+  if (score >= 6) {
+    quality = 'good';
+    suggestion = '';
+  } else if (score >= 3) {
     quality = 'medium';
-    suggestion = '未使用工具检索，回答可能缺乏数据支撑';
+    const gaps = [];
+    if (!hasToolData) gaps.push('未使用工具检索');
+    if (keywordCoverage <= 0.3) gaps.push('回答未充分覆盖问题关键词');
+    if (!hasStructure) gaps.push('回答缺乏结构化排版');
+    suggestion = gaps.join('；') || '回答可以更详细';
+  } else {
+    quality = 'low';
+    suggestion = '回答质量不足，建议补充工具检索和详细说明';
   }
 
-  return { quality, suggestion, hasToolData, answerLength: answer.length };
+  return { quality, suggestion, hasToolData, answerLength: answerLen, keywordCoverage: Math.round(keywordCoverage * 100) / 100, hasStructure, hasSources, score };
 }
 
 export async function quickAsk(query, userProfile) {

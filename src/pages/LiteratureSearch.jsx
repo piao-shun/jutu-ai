@@ -3,8 +3,9 @@ import Card from '../components/Card.jsx';
 import Modal from '../components/Modal.jsx';
 import { literatures } from '../data/literatures.js';
 import { fields } from '../data/majors.js';
+import { useToast } from '../hooks/useToast.jsx';
 import { calculateTopicSimilarity } from '../utils/similarity.js';
-import { getRelativeTime } from '../utils/date.js';
+
 
 export default function LiteratureSearch({ favorites, onToggleFavorite }) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -18,6 +19,7 @@ export default function LiteratureSearch({ favorites, onToggleFavorite }) {
   const [checkResult, setCheckResult] = useState(null);
   const [selectedLits, setSelectedLits] = useState([]);
   const [showSummary, setShowSummary] = useState(false);
+  const [showToast, toastEl] = useToast();
 
   const years = useMemo(() => [...new Set(literatures.map((l) => l.year))].sort((a, b) => b - a), []);
 
@@ -43,7 +45,7 @@ export default function LiteratureSearch({ favorites, onToggleFavorite }) {
 
   const runCheck = () => {
     if (!checkTitle) {
-      alert('请输入选题标题');
+      showToast('请输入选题标题', 'error');
       return;
     }
     const keywords = checkKeywords.split(/[,，\s]+/).filter(Boolean);
@@ -52,7 +54,7 @@ export default function LiteratureSearch({ favorites, onToggleFavorite }) {
     const fieldsCount = {};
     topSimilar.forEach((r) => { fieldsCount[r.field] = (fieldsCount[r.field] || 0) + 1; });
     const crowdedFields = Object.entries(fieldsCount).sort((a, b) => b[1] - a[1]).slice(0, 3);
-    const allFields = fields.filter((f) => !crowedFields.find((cf) => cf[0] === f));
+    const allFields = fields.filter((f) => !crowdedFields.find((cf) => cf[0] === f));
 
     setCheckResult({
       topSimilar,
@@ -78,7 +80,7 @@ export default function LiteratureSearch({ favorites, onToggleFavorite }) {
           </div>
           <div className="flex gap-2">
             <button onClick={() => setShowCheck(true)} className="px-3 py-1.5 text-sm bg-white text-jutu-600 rounded-lg border border-jutu-200 hover:bg-jutu-50 transition-all">🔍 选题查重</button>
-            <button onClick={() => selectedLits.length >= 2 ? setShowSummary(true) : alert('请至少选择2篇文献')} className="px-3 py-1.5 text-sm bg-white text-gray-600 rounded-lg border border-gray-200 hover:bg-gray-50 transition-all">📝 思路提炼 ({selectedLits.length})</button>
+            <button onClick={() => selectedLits.length >= 2 ? setShowSummary(true) : showToast('请至少选择2篇文献', 'error')} className="px-3 py-1.5 text-sm bg-white text-gray-600 rounded-lg border border-gray-200 hover:bg-gray-50 transition-all">📝 思路提炼 ({selectedLits.length})</button>
           </div>
         </div>
       </div>
@@ -219,6 +221,7 @@ export default function LiteratureSearch({ favorites, onToggleFavorite }) {
       <Modal open={showSummary} onClose={() => setShowSummary(false)} title="📝 研究思路提炼" maxWidth="max-w-2xl">
         <ResearchSummary lits={selectedDetails} />
       </Modal>
+      {toastEl}
     </div>
   );
 }
