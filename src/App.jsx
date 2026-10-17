@@ -199,6 +199,23 @@ export default function App() {
 
       <main className="flex-1 p-4 md:p-6 overflow-x-hidden">
         <div className="max-w-6xl mx-auto">
+          {activePage !== 'dashboard' && (
+            <div className="md:hidden flex items-center gap-3 mb-4 pb-3 border-b border-gray-200">
+              <button
+                onClick={() => navigate('dashboard')}
+                className="flex items-center gap-1 px-3 py-1.5 text-sm text-jutu-600 bg-jutu-50 rounded-lg hover:bg-jutu-100 transition-all"
+                aria-label="返回首页"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                  <path d="M19 12H5M12 19l-7-7 7-7" />
+                </svg>
+                返回
+              </button>
+              <span className="text-sm font-medium text-gray-600">
+                {NAV_ITEMS.find((n) => n.key === activePage)?.icon} {NAV_ITEMS.find((n) => n.key === activePage)?.label}
+              </span>
+            </div>
+          )}
           {hasStorageError && (
             <div className="mb-4 px-4 py-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-700 flex items-center gap-2">
               <span>⚠️</span>
