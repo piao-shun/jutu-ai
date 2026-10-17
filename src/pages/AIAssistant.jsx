@@ -161,7 +161,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
 
   const saveApiKey = () => {
     const trimmed = apiKeyInput.trim();
-    if (!trimmed) return;
+    if (!trimmed) { showToast('请输入 API Key', 'error'); return; }
     saveConfig({ apiKey: trimmed });
     setApiKeyInput('');
     setShowSettings(false);
