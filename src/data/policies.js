@@ -323,4 +323,6 @@ export const policyCategories = [
   '高校建设',
 ];
 
+policies.forEach((p) => { if (!p.updatedAt) p.updatedAt = `${p.year || 2023}-06-01`; });
+
 export const policyLevels = ['国家级', '省级', '校级'];

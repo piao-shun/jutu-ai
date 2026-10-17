@@ -12,6 +12,8 @@ import RubricScorer from '../components/RubricScorer.jsx';
 import { searchImages } from '../data/imageLibrary.js';
 import { executeTool } from '../services/tools.js';
 import { generateField, parseSpecificGoals } from '../services/aiGenerate.js';
+import { runFullReview } from '../services/proposalReview.js';
+import ReviewChecklist from '../components/ReviewChecklist.jsx';
 
 const STEPS = ['基本信息', '项目背景', '研究目标', '创新点', '研究方案', '预期成果', '进度安排', '团队信息'];
 
@@ -50,6 +52,8 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
   const [reviewResult, setReviewResult] = useState(null);
   const [reviewing, setReviewing] = useState(false);
   const [aiGenField, setAiGenField] = useState(null);
+  const [reviewResult, setReviewResult] = useState(null);
+  const [showChecklist, setShowChecklist] = useState(false);
   const { showToast, confirm } = useUI();
 
   function buildPrefill(topic) {
@@ -115,9 +119,23 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
       setProposals([...proposals, { ...data, id: generateId(), savedAt: new Date().toISOString() }]);
     }
     showToast('申报书已保存', 'success');
-    setData(EMPTY_PROPOSAL);
-    setCurrentStep(0);
-    setEditingId(null);
+
+    const review = runFullReview(data);
+    setReviewResult(review);
+    if (review.checklist.length > 0) {
+      setShowChecklist(true);
+      showToast(`审查发现 ${review.checklist.length} 个待改项，请查看清单`, 'info');
+    } else {
+      showToast(`审查通过！总分 ${review.totalScore}，可提交`, 'success');
+    }
+  };
+
+  const rerunReview = () => {
+    const review = runFullReview(data);
+    setReviewResult(review);
+    if (review.checklist.length === 0) {
+      showToast(`审查通过！总分 ${review.totalScore}，可提交`, 'success');
+    }
   };
 
   const loadProposal = (p) => {
@@ -374,6 +392,9 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
             <button onClick={() => { setImageQuery(data.projectName || ''); setShowImages(true); }} className="flex-shrink-0 px-4 py-2 text-sm text-purple-600 bg-purple-50 rounded-lg border border-purple-200 hover:bg-purple-100 transition-all">
               🖼 配图
             </button>
+            <button onClick={() => { setReviewResult(runFullReview(data)); setShowChecklist(true); }} className="flex-shrink-0 px-4 py-2 text-sm text-indigo-600 bg-indigo-50 rounded-lg border border-indigo-200 hover:bg-indigo-100 transition-all">
+              📋 审查清单
+            </button>
           </div>
           <div className="flex items-center justify-between">
             <button onClick={prevStep} disabled={currentStep === 0} className="px-4 py-2 text-sm text-gray-600 bg-gray-50 rounded-lg border border-gray-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-100 transition-all">
@@ -493,6 +514,14 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
           </div>
         )}
       </Modal>
+
+      {showChecklist && (
+        <ReviewChecklist
+          review={reviewResult}
+          onAiRewrite={handleAiGenerate}
+          onClose={() => { setShowChecklist(false); rerunReview(); }}
+        />
+      )}
 
     </div>
   );
