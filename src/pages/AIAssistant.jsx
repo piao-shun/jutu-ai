@@ -41,34 +41,28 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
   }, [chatHistory, thinking, streamingText]);
 
   const sendOffline = async (msg) => {
-    setTimeout(async () => {
-      try {
-        const result = await offlineAnswer(msg, userProfile);
-        const aiMsg = {
-          role: 'ai',
-          content: result.content,
-          time: new Date().toISOString(),
-          sources: result.sources,
-          toolsUsed: result.toolsUsed,
-          images: result.images,
-          offline: true,
-        };
-        setChatHistory((prev) => [...prev, aiMsg]);
-        setFollowUps(getFollowUpSuggestions(msg));
-      } catch (e) {
-        setChatHistory((prev) => [...prev, {
-          role: 'ai',
-          content: `⚠️ 处理出错：${e.message}`,
-          time: new Date().toISOString(),
-          error: true,
-        }]);
-      } finally {
-        setThinking(false);
-        setStreamingText('');
-        setToolCalls([]);
-        setCurrentPhase('');
-      }
-    }, 500);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    try {
+      const result = await offlineAnswer(msg, userProfile);
+      const aiMsg = {
+        role: 'ai',
+        content: result.content,
+        time: new Date().toISOString(),
+        sources: result.sources,
+        toolsUsed: result.toolsUsed,
+        images: result.images,
+        offline: true,
+      };
+      setChatHistory((prev) => [...prev, aiMsg]);
+      setFollowUps(getFollowUpSuggestions(msg));
+    } catch (e) {
+      setChatHistory((prev) => [...prev, {
+        role: 'ai',
+        content: `⚠️ 处理出错：${e.message}`,
+        time: new Date().toISOString(),
+        error: true,
+      }]);
+    }
   };
 
   const sendMessage = async (text) => {

@@ -6,6 +6,7 @@ const STORAGE_KEYS = [
   'jutu_weekly_reports',
   'jutu_chat_history',
   'jutu_user_profile',
+  'jutu_defense_records',
 ];
 
 export function exportAllData() {

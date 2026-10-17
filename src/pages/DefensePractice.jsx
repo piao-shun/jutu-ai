@@ -313,6 +313,7 @@ export default function DefensePractice({ userProfile }) {
                   <li key={i}>• {s}</li>
                 ))}
               </ul>
+              <div className="text-xs text-gray-400 mt-2 italic">⚠️ 评分仅供参考，实际答辩评分以评委判断为准</div>
             </div>
           </div>
 
