@@ -3,7 +3,7 @@ import { knowledgeBase, knowledgeCategories } from '../data/knowledge.js';
 import { runAgent } from '../services/agent.js';
 import { offlineAnswer } from '../services/offline.js';
 import { hasApiKey, getConfig, saveConfig } from '../config/ai.js';
-import { useConfirm } from '../hooks/useConfirm.jsx';
+import { useUI } from '../context/UIContext.jsx';
 import { getFollowUpSuggestions } from '../utils/followUp.js';
 import { isSpeechSupported, startListening, stopListening } from '../utils/speech.js';
 import Modal from '../components/Modal.jsx';
@@ -29,7 +29,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
   const [showSettings, setShowSettings] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [mode, setMode] = useState(hasApiKey() ? 'ai' : 'offline');
-  const [confirm, confirmModal] = useConfirm();
+  const { confirm } = useUI();
   const [followUps, setFollowUps] = useState([]);
   const [listening, setListening] = useState(false);
   const [previewImage, setPreviewImage] = useState(null);
@@ -160,7 +160,9 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
   };
 
   const saveApiKey = () => {
-    saveConfig({ apiKey: apiKeyInput.trim() });
+    const trimmed = apiKeyInput.trim();
+    if (!trimmed) return;
+    saveConfig({ apiKey: trimmed });
     setApiKeyInput('');
     setShowSettings(false);
     setMode('ai');
@@ -380,8 +382,9 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
               disabled={thinking}
               className={`px-3 py-2 rounded-lg transition-all disabled:opacity-50 ${listening ? 'bg-red-100 text-red-600 animate-pulse' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'}`}
               title="语音输入"
+              aria-label={listening ? '停止语音输入' : '开始语音输入'}
             >
-              {listening ? '🔴' : '🎤'}
+              <span aria-hidden="true">{listening ? '🔴' : '🎤'}</span>
             </button>
           )}
           <input
@@ -411,7 +414,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
           </div>
         )}
       </Modal>
-      {confirmModal}
+
     </div>
   );
 }

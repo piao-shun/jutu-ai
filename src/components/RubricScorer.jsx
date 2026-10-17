@@ -13,11 +13,26 @@ export default function RubricScorer({ data, onClose }) {
   function autoScore(d) {
     const s = {};
     s.functionality = calcCompleteness(d);
-    s.codearts_usage = 75;
+    s.codearts_usage = calcCodeArtsUsage(d);
     s.innovation = d.innovations?.filter(i => i.point).length >= 2 ? 75 : 50;
     s.tech_quality = d.techRoute && d.researchMethod ? 70 : 40;
     s.delivery = d.projectName && d.background ? 70 : 40;
     return s;
+  }
+
+  function calcCodeArtsUsage(d) {
+    let score = 40;
+    const techRoute = (d.techRoute || '').toLowerCase();
+    const background = (d.background || '').toLowerCase();
+    const innovations = (d.innovations || []).map(i => (i.point || '').toLowerCase()).join(' ');
+    const allText = techRoute + ' ' + background + ' ' + innovations;
+
+    if (/码道|codearts|codeart|ai辅助|ai工具|智能体|agent|大模型|llm|deepseek/.test(allText)) score += 25;
+    if (/代码生成|自动生成|脚手架|scaffold|模板/.test(allText)) score += 10;
+    if (/调试|排错|测试|单元测试|coverage/.test(allText)) score += 10;
+    if (d.members?.filter(m => m.name).length >= 2) score += 5;
+    if (d.schedule?.filter(s => s.time).length >= 3) score += 10;
+    return Math.min(100, score);
   }
 
   function calcCompleteness(d) {

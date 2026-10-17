@@ -2,6 +2,60 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/) 规范。
 
+## [1.3.0] - 2026-10-17
+
+### 新增
+- AI 模拟答辩页面：3种答辩类型×3种难度×45道题，4维度评分（内容完整性/逻辑性/表达清晰度/创新性）
+- 答辩记录持久化 + 历史查看
+- useConfirm / useToast Hooks（Promise化确认弹窗 + Toast通知）
+- Hash 路由（useHashRoute Hook）
+
+### 修复
+- updateArrayItem 字符串数组数据损坏 bug
+- AIAssistant 离线模式 thinking 状态竞态（setTimeout → await Promise）
+- AIAssistant 降级 fallback 无异常处理
+- ProposalGenerator handleReview 状态卡死 + window.open 空检查
+- exportProposal.js 原生 alert 替换为返回错误对象
+- App.jsx 移动端数据管理入口可见
+- RubricScorer「码道深度使用」恒75分 → 基于申报书内容真实评估
+- 答辩题库洗牌算法改 Fisher-Yates
+- 评分增加"仅供参考"说明
+
+### 变更
+- STORAGE_KEYS 增加 jutu_defense_records（导出/导入含答辩历史）
+- package.json 删除无效 allowScripts 字段
+- esbuild 升级至 0.25.0 + overrides 解决 Node.js v24 兼容性
+
+## [1.2.0] - 2026-10-16
+
+### 新增
+- 垂直智能体改造：AI Agent 执行器（规划+反思链）、LLM 推理层、RAG 检索、9个工具定义
+- 离线模式问答（10类问题模式匹配 + 知识库检索）
+- 事实核验链（review_proposal 工具，7维核验）
+- 中文分词 bigram 相似度计算
+- 悬浮助手组件（FloatingAssistant，上下文感知问答）
+- services 层单元测试（rag/offline/agent，34条测试）
+
+### 修复
+- 聊天记录上限50条 + 存储失败提示
+- 竞赛日期移入数据文件
+- 反思闭环多维度评分改进
+
+## [1.1.0] - 2026-10-14
+
+### 新增
+- README.md / LICENSE / .gitignore / CONTRIBUTING.md
+- ESLint + Prettier 配置
+- ErrorBoundary 全局错误边界
+- NotFound 404 页面
+- ThemeToggle 深色模式
+- 数据导出/导入功能
+- SEO meta 标签
+- docs/ 设计文档
+
+### 修复
+- vite 端口冲突修复
+
 ## [1.0.0] - 2026-10-12
 
 ### 新增

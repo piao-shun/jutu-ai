@@ -3,7 +3,7 @@ import Card from '../components/Card.jsx';
 import Modal from '../components/Modal.jsx';
 import { literatures } from '../data/literatures.js';
 import { fields } from '../data/majors.js';
-import { useToast } from '../hooks/useToast.jsx';
+import { useUI } from '../context/UIContext.jsx';
 import { calculateTopicSimilarity } from '../utils/similarity.js';
 
 
@@ -19,7 +19,7 @@ export default function LiteratureSearch({ favorites, onToggleFavorite }) {
   const [checkResult, setCheckResult] = useState(null);
   const [selectedLits, setSelectedLits] = useState([]);
   const [showSummary, setShowSummary] = useState(false);
-  const [showToast, toastEl] = useToast();
+  const { showToast } = useUI();
 
   const years = useMemo(() => [...new Set(literatures.map((l) => l.year))].sort((a, b) => b - a), []);
 
@@ -221,7 +221,7 @@ export default function LiteratureSearch({ favorites, onToggleFavorite }) {
       <Modal open={showSummary} onClose={() => setShowSummary(false)} title="📝 研究思路提炼" maxWidth="max-w-2xl">
         <ResearchSummary lits={selectedDetails} />
       </Modal>
-      {toastEl}
+
     </div>
   );
 }

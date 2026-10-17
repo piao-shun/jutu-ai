@@ -3,7 +3,7 @@ import Card from '../components/Card.jsx';
 import Modal from '../components/Modal.jsx';
 import ProgressBar from '../components/ProgressBar.jsx';
 import EChart from '../components/EChart.jsx';
-import { useConfirm } from '../hooks/useConfirm.jsx';
+import { useUI } from '../context/UIContext.jsx';
 import { generateId } from '../utils/text.js';
 import { formatDate, getDateRange } from '../utils/date.js';
 
@@ -21,7 +21,7 @@ export default function WeeklyReport({ reports, setReports }) {
   const [editingId, setEditingId] = useState(null);
   const [data, setData] = useState(EMPTY_REPORT);
   const [detailReport, setDetailReport] = useState(null);
-  const [confirm, confirmModal] = useConfirm();
+  const { confirm } = useUI();
   const [showStats, setShowStats] = useState(false);
 
   const update = (key, value) => setData((prev) => ({ ...prev, [key]: value }));
@@ -259,7 +259,7 @@ export default function WeeklyReport({ reports, setReports }) {
           </div>
         )}
       </Modal>
-      {confirmModal}
+
     </div>
   );
 }

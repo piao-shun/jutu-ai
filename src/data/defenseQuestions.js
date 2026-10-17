@@ -91,7 +91,11 @@ export const scoringDimensions = [
 
 export function getRandomQuestions(type, difficulty, count = 5) {
   const pool = defenseQuestions[type]?.[difficulty] || [];
-  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  const shuffled = [...pool];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
   return shuffled.slice(0, Math.min(count, pool.length));
 }
 

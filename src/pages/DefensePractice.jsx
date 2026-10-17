@@ -3,7 +3,7 @@ import Card from '../components/Card.jsx';
 import Modal from '../components/Modal.jsx';
 import ProgressBar from '../components/ProgressBar.jsx';
 import { useLocalStorage } from '../hooks/useLocalStorage.js';
-import { useToast } from '../hooks/useToast.jsx';
+import { useUI } from '../context/UIContext.jsx';
 import { defenseTypes, difficultyLevels, getRandomQuestions, scoreAnswer, scoringDimensions } from '../data/defenseQuestions.js';
 
 const PHASES = {
@@ -15,7 +15,7 @@ const PHASES = {
 
 export default function DefensePractice({ userProfile }) {
   const [records, setRecords] = useLocalStorage('jutu_defense_records', []);
-  const [showToast, toastEl] = useToast();
+  const { showToast } = useUI();
 
   const [phase, setPhase] = useState(PHASES.SETUP);
   const [type, setType] = useState('project');
@@ -94,7 +94,6 @@ export default function DefensePractice({ userProfile }) {
   if (phase === PHASES.SETUP) {
     return (
       <div className="space-y-6">
-        {toastEl}
         <div className="bg-gradient-to-r from-orange-500 to-red-500 rounded-2xl p-6 text-white">
           <h1 className="text-2xl font-bold mb-2">🎤 AI 模拟答辩</h1>
           <p className="text-white/80">AI 扮演评委提问，你来回答练习，实时评分和改进建议</p>
@@ -214,7 +213,6 @@ export default function DefensePractice({ userProfile }) {
   if (phase === PHASES.ANSWERING) {
     return (
       <div className="space-y-6">
-        {toastEl}
         <div className="bg-gradient-to-r from-orange-500 to-red-500 rounded-2xl p-4 text-white flex items-center justify-between">
           <div>
             <span className="text-sm opacity-80">第 {currentIdx + 1} / {totalQuestions} 题</span>
@@ -267,7 +265,6 @@ export default function DefensePractice({ userProfile }) {
   if (phase === PHASES.FEEDBACK) {
     return (
       <div className="space-y-6">
-        {toastEl}
         <div className="bg-gradient-to-r from-orange-500 to-red-500 rounded-2xl p-4 text-white">
           <h1 className="text-lg font-bold">📊 答题反馈</h1>
           <p className="text-sm text-white/80">第 {currentIdx + 1} / {totalQuestions} 题</p>
@@ -338,7 +335,6 @@ export default function DefensePractice({ userProfile }) {
 
     return (
       <div className="space-y-6">
-        {toastEl}
         <div className="bg-gradient-to-r from-green-500 to-emerald-500 rounded-2xl p-6 text-white text-center">
           <div className="text-4xl mb-2">🎉</div>
           <h1 className="text-2xl font-bold">答辩完成！</h1>

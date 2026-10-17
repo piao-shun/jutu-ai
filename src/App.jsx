@@ -14,8 +14,7 @@ import NotFound from './pages/NotFound.jsx';
 import FloatingAssistant from './components/FloatingAssistant.jsx';
 import { useLocalStorage } from './hooks/useLocalStorage.js';
 import { useHashRoute } from './hooks/useHashRoute.js';
-import { useConfirm } from './hooks/useConfirm.jsx';
-import { useToast } from './hooks/useToast.jsx';
+import { useUI } from './context/UIContext.jsx';
 import { downloadJSON, importData, clearAllData } from './utils/export.js';
 
 const MAX_CHAT_HISTORY = 50;
@@ -35,8 +34,7 @@ export default function App() {
   const [activePage, navigateHash] = useHashRoute();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [prefillTopic, setPrefillTopic] = useState(null);
-  const [confirm, confirmModal] = useConfirm();
-  const [showToast, toastEl] = useToast();
+  const { showToast, confirm } = useUI();
 
   const [favoriteTopics, setFavoriteTopics, , errFavTopics] = useLocalStorage('jutu_favorite_topics', []);
   const [proposals, setProposals, , errProposals] = useLocalStorage('jutu_proposals', []);
@@ -146,8 +144,8 @@ export default function App() {
               <p className="text-xs text-jutu-300">AI校园科创方案助手</p>
             </div>
           </div>
-          <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="md:hidden text-white">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="md:hidden text-white" aria-label={mobileMenuOpen ? '关闭菜单' : '打开菜单'}>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               {mobileMenuOpen ? <path d="M18 6L6 18M6 6l12 12" /> : <path d="M3 12h18M3 6h18M3 18h18" />}
             </svg>
           </button>
@@ -212,8 +210,7 @@ export default function App() {
       </main>
       </div>
       <FloatingAssistant pageKey={activePage} userProfile={userProfile} proposals={proposals} />
-      {confirmModal}
-      {toastEl}
+
     </ErrorBoundary>
   );
 }

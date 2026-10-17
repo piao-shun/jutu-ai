@@ -3,8 +3,7 @@ import Card from '../components/Card.jsx';
 import Modal from '../components/Modal.jsx';
 import StepWizard from '../components/StepWizard.jsx';
 import ProgressBar from '../components/ProgressBar.jsx';
-import { useConfirm } from '../hooks/useConfirm.jsx';
-import { useToast } from '../hooks/useToast.jsx';
+import { useUI } from '../context/UIContext.jsx';
 import TagInput from '../components/TagInput.jsx';
 import { competitions } from '../data/competitions.js';
 import { generateId } from '../utils/text.js';
@@ -49,8 +48,7 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
   const [showReview, setShowReview] = useState(false);
   const [reviewResult, setReviewResult] = useState(null);
   const [reviewing, setReviewing] = useState(false);
-  const [confirm, confirmModal] = useConfirm();
-  const [showToast, toastEl] = useToast();
+  const { showToast, confirm } = useUI();
 
   function buildPrefill(topic) {
     return {
@@ -464,8 +462,7 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
           </div>
         )}
       </Modal>
-      {confirmModal}
-      {toastEl}
+
     </div>
   );
 }
