@@ -35,3 +35,30 @@ describe('policyCategories 受控枚举（K1）', () => {
     }
   });
 });
+describe('政策配额 K5：省市级各 ≥8 条 + supersededBy', () => {
+  it('省级政策 ≥ 8 条', () => {
+    const provincial = policies.filter(p => p.level === '省级').length;
+    expect(provincial).toBeGreaterThanOrEqual(8);
+  });
+
+  it('校级政策 ≥ 8 条', () => {
+    const school = policies.filter(p => p.level === '校级').length;
+    expect(school).toBeGreaterThanOrEqual(8);
+  });
+
+  it('每条政策有 supersededBy 字段', () => {
+    for (const p of policies) {
+      expect(p).toHaveProperty('supersededBy');
+      expect(p.supersededBy === null || typeof p.supersededBy === 'string').toBe(true);
+    }
+  });
+
+  it('supersededBy 引用有效 id 或 null', () => {
+    const ids = new Set(policies.map(p => p.id));
+    for (const p of policies) {
+      if (p.supersededBy !== null) {
+        expect(ids).toContain(p.supersededBy);
+      }
+    }
+  });
+});
