@@ -1,38 +1,6 @@
-export const majors = [
-  '通信工程',
-  '电子信息工程',
-  '计算机科学与技术',
-  '软件工程',
-  '机械工程',
-  '自动化',
-  '电气工程及其自动化',
-  '材料科学与工程',
-  '生物医学工程',
-  '数学与应用数学',
-  '物理学',
-  '化学',
-  '土木工程',
-  '环境工程',
-  '人工智能',
-  '数据科学',
-  '物联网工程',
-  '新能源科学与工程',
-];
+import { MAJORS as majors, FIELDS as fields } from './vocab.js';
 
-export const fields = [
-  'AI人工智能',
-  '物联网IoT',
-  '5G通信',
-  '大数据',
-  '区块链',
-  '新能源',
-  '智慧医疗',
-  '智能制造',
-  '智慧农业',
-  '元宇宙/VR',
-  '无人机',
-  '网络安全',
-];
+export { majors, fields };
 
 export const difficultyLevels = [
   { value: '入门级', label: '入门级', desc: '适合零基础同学，技术门槛低，重在学习和体验' },

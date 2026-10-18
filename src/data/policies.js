@@ -301,28 +301,24 @@ export const policies = [
   },
 ];
 
-export const policyCategories = [
-  '大创项目',
-  '挑战杯',
-  '互联网+',
-  '创新创业教育',
-  '科技成果转化',
-  '税收优惠',
-  '创新创业扶持',
-  '知识产权',
-  '蓝桥杯',
-  '数学建模',
-  '奖学金',
-  '产学研合作',
-  '科研基金',
-  '孵化基地',
-  '双创政策',
-  '创业培训',
-  '竞赛奖励',
-  '就业创业',
-  '高校建设',
-];
+export const policyCategories = ['竞赛申报', '资金扶持', '教育培训', '成果转化', '就业创业'];
 
-policies.forEach((p) => { if (!p.updatedAt) p.updatedAt = `${p.year || 2023}-06-01`; });
+const CATEGORY_MAP = {
+  '大创项目': '竞赛申报', '挑战杯': '竞赛申报', '互联网+': '竞赛申报', '蓝桥杯': '竞赛申报',
+  '数学建模': '竞赛申报', '竞赛奖励': '竞赛申报',
+  '创新创业扶持': '资金扶持', '税收优惠': '资金扶持', '奖学金': '资金扶持',
+  '科研基金': '资金扶持', '孵化基地': '资金扶持',
+  '创新创业教育': '教育培训', '创业培训': '教育培训',
+  '科技成果转化': '成果转化', '知识产权': '成果转化', '产学研合作': '成果转化',
+  '双创政策': '就业创业', '就业创业': '就业创业', '高校建设': '就业创业',
+};
+
+policies.forEach((p) => {
+  if (!CATEGORY_MAP[p.category]) return;
+  const original = p.category;
+  if (!p.tags.includes(original)) p.tags.push(original);
+  p.category = CATEGORY_MAP[original];
+  if (!p.updatedAt) p.updatedAt = `${p.year || 2023}-06-01`;
+});
 
 export const policyLevels = ['国家级', '省级', '校级'];

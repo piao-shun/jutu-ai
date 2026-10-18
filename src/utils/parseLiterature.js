@@ -1,3 +1,5 @@
+import { guessFieldFromText } from '../data/vocab.js';
+
 const FIELD_MAP = {
   '题名': 'title', '标题': 'title', 'title': 'title',
   '作者': 'authors', 'author': 'authors', '著者': 'authors',
@@ -65,23 +67,7 @@ function extractKeywordsFromText(text) {
 }
 
 function guessField(title, abstract) {
-  const text = (title + ' ' + abstract).toLowerCase();
-  const rules = [
-    { field: 'AI人工智能', keywords: ['深度学习', '神经网络', '机器学习', 'transformer', 'gpt', 'bert', 'cnn', 'rnn', 'lstm'] },
-    { field: '物联网IoT', keywords: ['物联网', 'iot', '边缘计算', '传感器', 'rfid'] },
-    { field: '5G通信', keywords: ['5g', '6g', '网络切片', '通信', '信道', '波束'] },
-    { field: '区块链', keywords: ['区块链', 'blockchain', '智能合约', '共识'] },
-    { field: '新能源', keywords: ['光伏', '风电', '储能', '微电网', '碳中和', '新能源'] },
-    { field: '智慧医疗', keywords: ['医学', '医疗', '诊断', '影像', '健康'] },
-    { field: '智能制造', keywords: ['制造', '工业', '产线', '缺陷', '数字孪生'] },
-    { field: '智慧农业', keywords: ['农业', '农作物', '病虫害', '遥感', '牧场'] },
-    { field: '网络安全', keywords: ['安全', '隐私', '攻击', '防御', '入侵检测'] },
-    { field: '大数据', keywords: ['大数据', '数据挖掘', '推荐', '图神经网络'] },
-  ];
-  for (const rule of rules) {
-    if (rule.keywords.some((k) => text.includes(k))) return rule.field;
-  }
-  return '综合';
+  return guessFieldFromText((title || '') + ' ' + (abstract || '')) || '综合';
 }
 
 export function parsePastedLiterature(text) {

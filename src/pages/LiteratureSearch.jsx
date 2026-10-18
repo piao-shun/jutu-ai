@@ -2,7 +2,8 @@ import { useState, useMemo } from 'react';
 import Card from '../components/Card.jsx';
 import Modal from '../components/Modal.jsx';
 import { literatures } from '../data/literatures.js';
-import { fields } from '../data/majors.js';
+import { fields, majors } from '../data/majors.js';
+import { getFieldsForMajor } from '../data/vocab.js';
 import { useUI } from '../context/UIContext.jsx';
 import { useLocalStorage } from '../hooks/useLocalStorage.js';
 import { calculateTopicSimilarity } from '../utils/similarity.js';
@@ -14,6 +15,7 @@ import { parsePastedLiterature, parseBatchPasted } from '../utils/parseLiteratur
 export default function LiteratureSearch({ favorites, onToggleFavorite }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedField, setSelectedField] = useState('');
+  const [selectedMajor, setSelectedMajor] = useState('');
   const [selectedYear, setSelectedYear] = useState('');
   const [sortBy, setSortBy] = useState('relevance');
   const [detailLit, setDetailLit] = useState(null);
@@ -50,13 +52,17 @@ export default function LiteratureSearch({ favorites, onToggleFavorite }) {
           l.authors.toLowerCase().includes(q)
       );
     }
+    if (selectedMajor) {
+      const majorFields = getFieldsForMajor(selectedMajor);
+      result = result.filter((l) => majorFields.includes(l.field));
+    }
     if (selectedField) result = result.filter((l) => l.field === selectedField);
     if (selectedYear) result = result.filter((l) => l.year === parseInt(selectedYear));
 
     if (sortBy === 'year') result = [...result].sort((a, b) => b.year - a.year);
     else if (sortBy === 'citations') result = [...result].sort((a, b) => b.citations - a.citations);
     return result;
-  }, [allLits, searchQuery, selectedField, selectedYear, sortBy]);
+  }, [allLits, searchQuery, selectedMajor, selectedField, selectedYear, sortBy]);
 
   const runCheck = () => {
     if (!checkTitle) {
@@ -153,8 +159,12 @@ export default function LiteratureSearch({ favorites, onToggleFavorite }) {
       </div>
 
       <Card hover={false}>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
           <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="input md:col-span-2" placeholder="搜索标题、摘要、关键词、作者..." />
+          <select value={selectedMajor} onChange={(e) => setSelectedMajor(e.target.value)} className="input" title="按我的专业推荐对应领域文献">
+            <option value="">我的专业（推荐）</option>
+            {majors.map((m) => <option key={m} value={m}>{m}</option>)}
+          </select>
           <select value={selectedField} onChange={(e) => setSelectedField(e.target.value)} className="input">
             <option value="">所有领域</option>
             {fields.map((f) => <option key={f} value={f}>{f}</option>)}

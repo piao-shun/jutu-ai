@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 
-const VALID_ROUTES = ['dashboard', 'topic', 'proposal', 'bp', 'literature', 'weekly', 'defense', 'ai', 'profile'];
+const VALID_ROUTES = ['dashboard', 'topic', 'proposal', 'bp', 'policy', 'literature', 'weekly', 'defense', 'ai', 'profile'];
 
 function parseHash() {
   const hash = window.location.hash.replace(/^#\/?/, '');

@@ -96,7 +96,7 @@ export const TOOL_DEFINITIONS = [
         properties: {
           query: { type: 'string', description: '搜索关键词（如：大创、挑战杯、创业补贴、专利、税收优惠等）' },
           level: { type: 'string', enum: ['国家级', '省级', '校级'], description: '政策级别筛选（可选）' },
-          category: { type: 'string', description: '政策类别筛选（可选，如：大创项目、挑战杯、税收优惠等）' },
+          category: { type: 'string', enum: ['竞赛申报', '资金扶持', '教育培训', '成果转化', '就业创业'], description: '政策类别筛选（可选）：竞赛申报（大创/挑战杯/互联网+/蓝桥杯/数学建模/竞赛奖励）、资金扶持（扶持/税收/奖学金/基金/孵化）、教育培训、成果转化（转化/知识产权/产学研）、就业创业' },
         },
         required: ['query'],
       },
