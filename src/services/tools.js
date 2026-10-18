@@ -263,7 +263,12 @@ function execGenerateProposalOutline({ title, keywords = [] }) {
 }
 
 function execAnalyzeNovelty({ title, keywords = [] }) {
-  const verifiedLits = literatures.filter((l) => l.verified);
+  let verifiedLits = literatures.filter((l) => l.verified);
+  let dataWarning = '';
+  if (verifiedLits.length === 0) {
+    verifiedLits = literatures;
+    dataWarning = '当前无已核实文献，查重结果基于未核实数据，仅供参考';
+  }
   const results = calculateTopicSimilarity(title, keywords, verifiedLits);
   const topSimilar = results.filter((r) => r.similarity > 5).slice(0, 10);
   const avgSim = topSimilar.length > 0
@@ -286,6 +291,7 @@ function execAnalyzeNovelty({ title, keywords = [] }) {
       : avgSim > 15
         ? '该选题有一定研究基础，仍有创新空间'
         : '该选题创新性较强，研究空间较大',
+    dataWarning,
   };
 }
 

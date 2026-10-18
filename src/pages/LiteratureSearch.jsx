@@ -70,7 +70,12 @@ export default function LiteratureSearch({ favorites, onToggleFavorite }) {
       return;
     }
     const keywords = checkKeywords.split(/[,，\s]+/).filter(Boolean);
-    const verifiedLits = allLits.filter((l) => l.verified);
+    let verifiedLits = allLits.filter((l) => l.verified);
+    let dataWarning = '';
+    if (verifiedLits.length === 0) {
+      verifiedLits = allLits;
+      dataWarning = '当前无已核实文献，查重结果基于未核实数据，仅供参考';
+    }
     const results = calculateTopicSimilarity(checkTitle, keywords, verifiedLits);
     const topSimilar = results.filter((r) => r.similarity > 5).slice(0, 10);
     const fieldsCount = {};
@@ -83,6 +88,7 @@ export default function LiteratureSearch({ favorites, onToggleFavorite }) {
       avgSimilarity: Math.round(topSimilar.reduce((s, r) => s + r.similarity, 0) / Math.max(topSimilar.length, 1)),
       crowdedFields: crowdedFields.map((cf) => cf[0]),
       suggestions: allFields.slice(0, 4),
+      dataWarning,
     });
   };
 
@@ -260,6 +266,11 @@ export default function LiteratureSearch({ favorites, onToggleFavorite }) {
 
           {checkResult && (
             <div className="space-y-4 pt-4 border-t border-gray-100">
+              {checkResult.dataWarning && (
+                <div className="p-3 bg-amber-50 rounded-lg border border-amber-200 text-sm text-amber-700">
+                  ⚠ {checkResult.dataWarning}
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3 bg-jutu-50 rounded-lg text-center">
                   <div className="text-2xl font-bold text-jutu-600">{checkResult.avgSimilarity}%</div>
