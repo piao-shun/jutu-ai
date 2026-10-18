@@ -29,7 +29,7 @@ const literatureDocs = literatures.map((l) => ({
   title: l.title,
   content: l.abstract,
   searchText: l.title + ' ' + l.abstract + ' ' + l.keywords.join(' ') + ' ' + l.authors + ' ' + l.field,
-  verified: !!l.verified,
+  verified: !!l.verified && !!l.doi,
 }));
 
 const competitionDocs = competitions.map((c) => ({
@@ -136,12 +136,18 @@ export function buildContext(query) {
     const verifiedLit = grouped.literature.filter((d) => d.verified);
     const unverifiedLit = grouped.literature.filter((d) => !d.verified);
     if (verifiedLit.length > 0) {
-      context += '\n相关文献（已核实）：\n';
+      context += '\n相关文献（已核实，含真实DOI）：\n';
       for (const d of verifiedLit.slice(0, 3)) {
         context += `- ${d.title}（${d.content.slice(0, 80)}...）\n`;
       }
+    } else {
+      context += '\n【提示】暂无已核实文献（含真实DOI），以下为待核实参考，仅供参考：\n';
     }
-    if (unverifiedLit.length > 0) {
+    if (unverifiedLit.length > 0 && verifiedLit.length === 0) {
+      for (const d of unverifiedLit.slice(0, 3)) {
+        context += `- ${d.title}（${d.content.slice(0, 80)}...）【待核实】\n`;
+      }
+    } else if (unverifiedLit.length > 0) {
       context += '\n以下文献待核实，仅供参考：\n';
       for (const d of unverifiedLit.slice(0, 2)) {
         context += `- ${d.title}（${d.content.slice(0, 80)}...）【待核实】\n`;

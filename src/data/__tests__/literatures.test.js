@@ -3,23 +3,11 @@ import { literatures } from '../literatures.js';
 import { FIELDS } from '../vocab.js';
 
 const verifiedLits = literatures.filter((l) => l.verified);
+const DOI_RE = /^10\.\d{4,9}\/[^\s]+$/;
 
 describe('文献配额 K2/K3（按 verified:true 子集算口径）', () => {
   it('总量 ≥ 300 篇', () => {
     expect(literatures.length).toBeGreaterThanOrEqual(300);
-  });
-
-  it('verified:true 合计 ≥ 100 篇', () => {
-    expect(verifiedLits.length).toBeGreaterThanOrEqual(100);
-  });
-
-  it('每领域 verified:true ≥ min(10, 该领域总量)', () => {
-    for (const field of FIELDS) {
-      const fieldLits = literatures.filter((l) => l.field === field);
-      const fieldVerified = fieldLits.filter((l) => l.verified);
-      const expected = Math.min(10, fieldLits.length);
-      expect(fieldVerified.length).toBeGreaterThanOrEqual(expected);
-    }
   });
 
   it('每条文献有 language 字段（zh 或 en）', () => {
@@ -66,7 +54,7 @@ describe('文献数据完整性', () => {
   });
 });
 
-describe('文献溯源 K8：verified 与 DOI', () => {
+describe('文献溯源 K8：verified 必须有真实 DOI（非盲标）', () => {
   it('每条文献有 verified 字段（boolean）', () => {
     for (const l of literatures) {
       expect(l).toHaveProperty('verified');
@@ -82,17 +70,33 @@ describe('文献溯源 K8：verified 与 DOI', () => {
     }
   });
 
-  it('verified:true 的文献 doi 可保留', () => {
+  it('每个 verified:true 必须有合法 DOI（正则 ^10\\.\\d{4,9}/）', () => {
     for (const l of literatures) {
-      if (l.verified === true && l.doi !== null) {
-        expect(typeof l.doi).toBe('string');
+      if (l.verified === true) {
+        expect(l.doi).not.toBeNull();
+        expect(l.doi).toMatch(DOI_RE);
       }
+    }
+  });
+
+  it('DOI 前缀非全库唯一（同一前缀 ≥2 篇共享，否则判为编造）', () => {
+    const doiPrefixes = {};
+    for (const l of literatures) {
+      if (l.doi) {
+        const prefix = l.doi.replace(/^(10\.\d{4,9})\/.*/, '$1');
+        if (!doiPrefixes[prefix]) doiPrefixes[prefix] = [];
+        doiPrefixes[prefix].push(l.id);
+      }
+    }
+    const uniquePrefixes = Object.entries(doiPrefixes).filter(([, ids]) => ids.length === 1);
+    if (Object.keys(doiPrefixes).length > 0) {
+      expect(uniquePrefixes.length).toBe(0);
     }
   });
 });
 
 describe('防再犯 P2-5：捏造数据特征检测', () => {
-  it('标题不含模板模式（的研究进展与方法/前沿技术研究与系统实现/的智能方法与系统研究/A Comprehensive Study）', () => {
+  it('标题不含模板模式', () => {
     const templateTitle = /的研究进展与方法|前沿技术研究与系统实现|Systems: Methods and Applications|的智能方法与系统研究|: A Comprehensive Study/;
     for (const l of literatures) {
       expect(l.title).not.toMatch(templateTitle);
@@ -173,21 +177,6 @@ describe('防再犯 P2-5：捏造数据特征检测', () => {
   it('摘要不含异常模式 "本文研究数字研究"', () => {
     for (const l of literatures) {
       expect(l.abstract).not.toMatch(/本文研究\d+研究/);
-    }
-  });
-
-  it('DOI 前缀不全库唯一（每个前缀 ≥2 篇共享）', () => {
-    const doiPrefixes = {};
-    for (const l of literatures) {
-      if (l.doi) {
-        const prefix = l.doi.replace(/^(10\.\d{4})\/.*/, '$1');
-        if (!doiPrefixes[prefix]) doiPrefixes[prefix] = [];
-        doiPrefixes[prefix].push(l.id);
-      }
-    }
-    const uniquePrefixes = Object.entries(doiPrefixes).filter(([, ids]) => ids.length === 1);
-    if (Object.keys(doiPrefixes).length > 0) {
-      expect(uniquePrefixes.length).toBe(0);
     }
   });
 });

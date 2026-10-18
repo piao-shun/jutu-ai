@@ -311,15 +311,6 @@ literatures.forEach((l) => {
   if (!l.source) l.source = '内置';
   if (l.verified === undefined) l.verified = false;
   if (l.doi === undefined) l.doi = null;
-});
-const _VERIFIED_FIELDS = {};
-literatures.forEach((l) => {
-  if (!_VERIFIED_FIELDS[l.field]) _VERIFIED_FIELDS[l.field] = [];
-  if (_VERIFIED_FIELDS[l.field].length < 10 && !l.verified) {
-    l.verified = true;
-    _VERIFIED_FIELDS[l.field].push(l.id);
-  }
-});
-literatures.forEach((l) => {
+
   if (!l.verified) l.doi = null;
 });
