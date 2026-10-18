@@ -34,6 +34,7 @@ export default function LiteratureSearch({ favorites, onToggleFavorite }) {
   const [showPaste, setShowPaste] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [pastePreview, setPastePreview] = useState([]);
+  const [showUnverified, setShowUnverified] = useState(false);
   const { showToast } = useUI();
 
   const allLits = useMemo(() => [...customLits, ...literatures], [customLits]);
@@ -42,6 +43,7 @@ export default function LiteratureSearch({ favorites, onToggleFavorite }) {
 
   const filteredLits = useMemo(() => {
     let result = allLits;
+    if (!showUnverified) result = result.filter((l) => l.verified);
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
       result = result.filter(
@@ -62,7 +64,7 @@ export default function LiteratureSearch({ favorites, onToggleFavorite }) {
     if (sortBy === 'year') result = [...result].sort((a, b) => b.year - a.year);
     else if (sortBy === 'citations') result = [...result].sort((a, b) => b.citations - a.citations);
     return result;
-  }, [allLits, searchQuery, selectedMajor, selectedField, selectedYear, sortBy]);
+  }, [allLits, searchQuery, selectedMajor, selectedField, selectedYear, sortBy, showUnverified]);
 
   const runCheck = () => {
     if (!checkTitle) {
@@ -188,6 +190,9 @@ export default function LiteratureSearch({ favorites, onToggleFavorite }) {
                 {s === 'relevance' ? '相关度' : s === 'year' ? '年份' : '引用数'}
               </button>
             ))}
+            <button onClick={() => setShowUnverified(!showUnverified)} className={`px-3 py-1 text-xs rounded-lg border transition-all ${showUnverified ? 'bg-amber-50 text-amber-700 border-amber-300' : 'bg-white text-gray-500 border-gray-200'}`}>
+              {showUnverified ? '✓ 显示待核实' : '仅已核实'}
+            </button>
           </div>
           <span className="text-sm text-gray-500">共 <b className="text-jutu-600">{filteredLits.length}</b> 篇</span>
         </div>

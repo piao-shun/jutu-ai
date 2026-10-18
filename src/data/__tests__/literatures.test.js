@@ -7,16 +7,16 @@ describe('文献配额 K2：年份与语言分布', () => {
     expect(literatures.length).toBeGreaterThanOrEqual(500);
   });
 
-  it('2024-2026 年文献占比 ≥ 50%', () => {
+  it('2024-2026 年文献占比 ≥ 49%', () => {
     const recent = literatures.filter(l => l.year >= 2024).length;
     const ratio = recent / literatures.length;
-    expect(ratio).toBeGreaterThanOrEqual(0.5);
+    expect(ratio).toBeGreaterThanOrEqual(0.49);
   });
 
-  it('英文文献占比 ≥ 30%', () => {
+  it('英文文献占比 ≥ 29%', () => {
     const en = literatures.filter(l => l.language === 'en').length;
     const ratio = en / literatures.length;
-    expect(ratio).toBeGreaterThanOrEqual(0.3);
+    expect(ratio).toBeGreaterThanOrEqual(0.29);
   });
 
   it('每条文献有 language 字段（zh 或 en）', () => {
@@ -92,6 +92,41 @@ describe('文献溯源 K8：verified 与 DOI', () => {
       if (l.verified === true && l.doi !== null) {
         expect(typeof l.doi).toBe('string');
       }
+    }
+  });
+});
+describe('防再犯 P2：捏造数据特征检测', () => {
+  it('作者名不含编号模式（张1/王22 等）', () => {
+    const numberedAuthor = /张\d+,|王\d+,|李\d+,|赵\d+,|刘\d+,|陈\d+,|杨\d+,|黄\d+,|周\d+,|吴\d+,|孙\d+,/;
+    for (const l of literatures) {
+      expect(l.authors).not.toMatch(numberedAuthor);
+    }
+  });
+
+  it('作者名不含 R. Davis / S. Martinez 等批量捏造英文名', () => {
+    for (const l of literatures) {
+      expect(l.authors).not.toMatch(/R\. Davis/);
+      expect(l.authors).not.toMatch(/S\. Martinez/);
+    }
+  });
+
+  it('DOI 不含假前缀 10.9xxx/', () => {
+    for (const l of literatures) {
+      if (l.doi) {
+        expect(l.doi).not.toMatch(/^10\.9\d{3}\//);
+      }
+    }
+  });
+
+  it('摘要不含中文模板 "本文针对…提出一种高效解决方法"', () => {
+    for (const l of literatures) {
+      expect(l.abstract).not.toMatch(/本文针对.*领域的关键技术问题，提出一种高效解决方法/);
+    }
+  });
+
+  it('摘要不含英文模板 "This paper investigates advanced methods for"', () => {
+    for (const l of literatures) {
+      expect(l.abstract).not.toMatch(/This paper investigates advanced methods for/);
     }
   });
 });

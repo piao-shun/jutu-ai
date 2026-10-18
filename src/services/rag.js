@@ -23,13 +23,15 @@ const topicDocs = topics.map((t) => ({
   searchText: t.title + ' ' + t.description + ' ' + t.fields.join(' ') + ' ' + t.major + ' ' + t.innovations.join(' '),
 }));
 
-const literatureDocs = literatures.map((l) => ({
-  type: 'literature',
-  id: l.id,
-  title: l.title,
-  content: l.abstract,
-  searchText: l.title + ' ' + l.abstract + ' ' + l.keywords.join(' ') + ' ' + l.authors + ' ' + l.field,
-}));
+const literatureDocs = literatures
+  .filter((l) => l.verified)
+  .map((l) => ({
+    type: 'literature',
+    id: l.id,
+    title: l.title,
+    content: l.abstract,
+    searchText: l.title + ' ' + l.abstract + ' ' + l.keywords.join(' ') + ' ' + l.authors + ' ' + l.field,
+  }));
 
 const competitionDocs = competitions.map((c) => ({
   type: 'competition',
