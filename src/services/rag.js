@@ -3,6 +3,7 @@ import { topics } from '../data/topics.js';
 import { literatures } from '../data/literatures.js';
 import { competitions } from '../data/competitions.js';
 import { policies } from '../data/policies.js';
+import { BP_STEPS, bpRubricDimensions } from '../data/bpTemplates.js';
 import { tokenize, jaccardSimilarity, cosineSimilarityText } from '../utils/similarity.js';
 
 const knowledgeDocs = knowledgeBase.map((k) => ({
@@ -47,7 +48,31 @@ const policyDocs = policies.map((p) => ({
   updatedAt: p.updatedAt || `${p.year || 2023}-06-01`,
 }));
 
-const ALL_DOCS = [...knowledgeDocs, ...topicDocs, ...literatureDocs, ...competitionDocs, ...policyDocs];
+const bpDocs = [
+  ...BP_STEPS.map((step, i) => ({
+    type: 'bp',
+    id: `bp-step-${i}`,
+    title: `BP步骤：${step.title}`,
+    content: step.desc,
+    searchText: `商业计划书 ${step.title} ${step.desc}`,
+  })),
+  ...bpRubricDimensions.map((dim) => ({
+    type: 'bp',
+    id: `bp-rubric-${dim.key}`,
+    title: `BP评分维度：${dim.label}`,
+    content: `${dim.desc} 权重：${Math.round(dim.weight * 100)}%`,
+    searchText: `商业计划书 评分 ${dim.label} ${dim.desc}`,
+  })),
+  ...knowledgeBase.filter((k) => k.category === '商业计划书').map((k) => ({
+    type: 'bp',
+    id: `bp-knowledge-${k.id}`,
+    title: k.question,
+    content: k.answer,
+    searchText: `商业计划书 ${k.question} ${k.answer}`,
+  })),
+];
+
+const ALL_DOCS = [...knowledgeDocs, ...topicDocs, ...literatureDocs, ...competitionDocs, ...policyDocs, ...bpDocs];
 
 export function getPolicyFreshness(updatedAt) {
   if (!updatedAt) return { status: 'unknown', yearsOld: null, weight: 1 };
@@ -126,6 +151,13 @@ export function buildContext(query) {
       const freshness = getPolicyFreshness(d.updatedAt);
       const freshnessNote = freshness.status === 'stale' ? `【时效提醒：更新于${Math.round(freshness.yearsOld)}年前，建议核实最新政策】` : freshness.status === 'aging' ? `【更新于${Math.round(freshness.yearsOld)}年前】` : '';
       context += `- ${d.title}（${d.content.slice(0, 100)}...）${freshnessNote}\n`;
+    }
+  }
+
+  if (grouped.bp) {
+    context += '\n商业计划书参考：\n';
+    for (const d of grouped.bp.slice(0, 3)) {
+      context += `- ${d.title}（${d.content.slice(0, 100)}...）\n`;
     }
   }
 

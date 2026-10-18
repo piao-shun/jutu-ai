@@ -1,5 +1,7 @@
 import { callLLM } from './llm.js';
 import { hasApiKey } from '../config/ai.js';
+import { templateGenerateBP } from '../data/bpTemplates.js';
+import { retrieve } from './rag.js';
 
 const LLM_TIMEOUT = 60000;
 
@@ -14,6 +16,31 @@ const FIELD_CONFIG = {
   implSteps: { label: '实施步骤', prompt: '请根据项目信息撰写实施步骤，用编号列表。只输出正文。' },
   outcomeForm: { label: '成果形式', prompt: '请根据项目信息撰写预期成果形式。只输出正文。' },
   outcomeEffect: { label: '预期效果', prompt: '请根据项目信息撰写预期效果。只输出正文。' },
+};
+
+const BP_FIELD_CONFIG = {
+  executiveSummary: { label: '执行摘要', prompt: '请根据项目信息撰写商业计划书的执行摘要，一页纸概括全盘，包含项目定位、目标用户、核心产品、商业模式、团队亮点和融资需求。不超过500字。' },
+  background: { label: '行业背景', prompt: '请根据项目信息撰写行业背景，从行业现状和痛点出发，用数据说明问题严重性和市场机会。' },
+  policySupport: { label: '政策支持', prompt: '请根据项目信息撰写相关政策支持，引用具体政策名称和条款，说明政策对项目的利好。' },
+  productDesc: { label: '产品描述', prompt: '请根据项目信息撰写产品描述，包括一句话定义、核心功能、技术架构和用户流程。' },
+  coreFunction: { label: '核心功能', prompt: '请根据项目信息撰写核心功能，列3-5个核心功能，每个用"功能名+用户场景+价值"描述。' },
+  techAdvantage: { label: '技术优势', prompt: '请根据项目信息撰写技术优势，包括技术壁垒、专利/软著、算法/架构优势。' },
+  marketSize: { label: '市场规模', prompt: '请根据项目信息撰写市场规模分析，用TAM-SAM-SOM模型，引用数据来源。' },
+  targetUsers: { label: '目标用户', prompt: '请根据项目信息撰写目标用户画像，包括用户特征、需求痛点、付费意愿。' },
+  competitor: { label: '竞品分析', prompt: '请根据项目信息撰写竞品分析，列3-5个竞品，对比功能/价格/优劣，总结差异化定位。' },
+  swot: { label: 'SWOT分析', prompt: '请根据项目信息撰写SWOT分析，每项2-3条具体内容，结合S+O制定增长策略，W+T制定防御策略。' },
+  businessModel: { label: '商业模式', prompt: '请根据项目信息撰写商业模式，用商业模式画布9模块描述，确保逻辑自洽。' },
+  revenueStream: { label: '盈利方式', prompt: '请根据项目信息撰写盈利方式，包括收入来源、定价策略、盈亏平衡点。' },
+  marketingStrategy: { label: '营销策略', prompt: '请根据项目信息撰写营销策略，包括获客渠道、获客成本、用户留存、增长策略和阶段性计划。' },
+  teamIntro: { label: '团队简介', prompt: '请根据项目信息撰写团队简介，每人一段包含角色+专业+能力+经历，强调互补性。' },
+  teamAdvantage: { label: '团队优势', prompt: '请根据项目信息撰写团队核心优势，突出技术能力、行业理解和执行力。' },
+  financialYear1: { label: '第一年财务', prompt: '请根据项目信息撰写第一年财务预测，包括收入、支出、净利润和里程碑。收入基于用户数×客单价推导。' },
+  financialYear3: { label: '第三年财务', prompt: '请根据项目信息撰写第三年财务预测，包括收入、支出、净利润和用户规模目标。' },
+  financialYear5: { label: '第五年财务', prompt: '请根据项目信息撰写第五年财务预测，包括收入、支出、净利润和业务拓展计划。' },
+  fundingNeed: { label: '融资需求', prompt: '请根据项目信息撰写融资需求，包括金额、出让股权比例、资金用途分配和预期里程碑。' },
+  riskAnalysis: { label: '风险分析', prompt: '请根据项目信息撰写风险分析，包括技术/市场/团队/资金/政策风险，每个风险写应对策略。' },
+  socialValue: { label: '社会价值', prompt: '请根据项目信息撰写社会价值，包括直接社会效益、间接社会效益、可量化指标和对标SDG。' },
+  personalGrowth: { label: '个人成长', prompt: '请根据项目信息撰写个人成长价值，包括团队成员通过项目获得的能力提升和职业发展。' },
 };
 
 export function buildContext(data) {
@@ -84,6 +111,44 @@ export async function generateField(fieldKey, data) {
     return { text, degraded: false };
   } catch (err) {
     const text = templateGenerate(fieldKey, data);
+    return { text, degraded: true, error: err.message };
+  }
+}
+
+export async function generateBPField(fieldKey, data) {
+  const config = BP_FIELD_CONFIG[fieldKey];
+  if (!config) throw new Error(`未知BP字段: ${fieldKey}`);
+
+  if (!hasApiKey()) {
+    const text = templateGenerateBP(fieldKey, data);
+    return { text, degraded: true };
+  }
+
+  try {
+    const name = data.projectName || '本项目';
+    const team = data.teamName || '本团队';
+    const ragContext = retrieve(`${name} ${config.label} 商业计划书`, 3);
+    const ragText = ragContext.map((d) => `- ${d.title}：${d.content.slice(0, 150)}`).join('\n');
+
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('LLM 请求超时，已降级为模板生成')), LLM_TIMEOUT)
+    );
+
+    const messages = [
+      { role: 'system', content: '你是"炬途"，一个专注于高校创新创业竞赛的助手。请根据项目信息和参考知识生成商业计划书内容。只输出正文，不要加标题或前缀。' },
+      { role: 'user', content: `项目名称：${name}\n团队名称：${team}\n参赛竞赛：${data.competition || '互联网+'}\n已有信息：${JSON.stringify(Object.fromEntries(Object.entries(data).filter(([k]) => data[k])))}\n\n参考知识：\n${ragText}\n\n${config.prompt}` },
+    ];
+
+    const result = await Promise.race([
+      callLLM({ messages, temperature: 0.7 }),
+      timeoutPromise,
+    ]);
+
+    const text = cleanLLMOutput(result.content);
+    if (!text) throw new Error('LLM 返回空内容');
+    return { text, degraded: false };
+  } catch (err) {
+    const text = templateGenerateBP(fieldKey, data);
     return { text, degraded: true, error: err.message };
   }
 }

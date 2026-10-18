@@ -4,7 +4,7 @@ import Modal from '../components/Modal.jsx';
 import StepWizard from '../components/StepWizard.jsx';
 import { useUI } from '../context/UIContext.jsx';
 import { useLocalStorage } from '../hooks/useLocalStorage.js';
-import { generateField } from '../services/aiGenerate.js';
+import { generateBPField } from '../services/aiGenerate.js';
 import { exportToWord } from '../utils/exportProposal.js';
 import { generateId } from '../utils/text.js';
 import { EMPTY_BP, BP_STEPS, bpRubricDimensions, templateGenerateBP, calculateBPScore } from '../data/bpTemplates.js';
@@ -35,7 +35,7 @@ export default function BusinessPlan() {
     }
     setAiGenField(fieldKey);
     try {
-      const { text, degraded, error } = await generateField(fieldKey, data);
+      const { text, degraded, error } = await generateBPField(fieldKey, data);
       if (fieldKey === 'swot') {
         setData((prev) => ({ ...prev, swot: text }));
       } else {
