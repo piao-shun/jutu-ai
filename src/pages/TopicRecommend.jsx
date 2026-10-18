@@ -4,6 +4,7 @@ import Modal from '../components/Modal.jsx';
 import { majors, fields, difficultyLevels } from '../data/majors.js';
 import { topics } from '../data/topics.js';
 import { getDifficultyColor } from '../utils/text.js';
+import { useLocalStorage } from '../hooks/useLocalStorage.js';
 
 export default function TopicRecommend({ favorites, onToggleFavorite, onGenerateProposal }) {
   const [selectedMajor, setSelectedMajor] = useState('');
@@ -11,6 +12,7 @@ export default function TopicRecommend({ favorites, onToggleFavorite, onGenerate
   const [selectedDifficulty, setSelectedDifficulty] = useState('');
   const [detailTopic, setDetailTopic] = useState(null);
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
+  const [hasSeenGuide, setHasSeenGuide] = useLocalStorage('topic_guide_seen', false);
 
   const toggleField = (field) => {
     setSelectedFields((prev) =>
@@ -44,6 +46,44 @@ export default function TopicRecommend({ favorites, onToggleFavorite, onGenerate
         <h2 className="text-xl font-bold text-dark-800 mb-1">🎯 选题推荐</h2>
         <p className="text-sm text-gray-500">选择你的专业方向、感兴趣领域和难度偏好，发现适合你的科创选题</p>
       </div>
+
+      {!hasSeenGuide && !showFavoritesOnly && (
+        <Card hover={false} className="border-2 border-jutu-200 bg-gradient-to-br from-jutu-50/50 to-white">
+          <div className="space-y-3">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-2xl">👋</span>
+                <h3 className="font-bold text-dark-800">新手引导</h3>
+              </div>
+              <button
+                onClick={() => setHasSeenGuide(true)}
+                className="text-gray-400 hover:text-gray-600 text-sm"
+              >
+                ✕ 跳过
+              </button>
+            </div>
+            <div className="space-y-2 text-sm text-gray-600">
+              <p>📌 <b>三步找到合适选题：</b>选专业方向 → 选感兴趣领域 → 选难度偏好</p>
+              <p>🌱 <b>零基础同学</b>建议先选「入门级」，技术门槛低、重在学习和体验</p>
+              <p>⭐ 收藏感兴趣的选题，点击「生成申报书」可一键预填申报材料</p>
+            </div>
+            <div className="flex gap-2 pt-1">
+              <button
+                onClick={() => { setSelectedDifficulty('入门级'); setHasSeenGuide(true); }}
+                className="px-4 py-2 text-sm font-medium text-white bg-jutu-500 rounded-lg hover:bg-jutu-600 transition-all"
+              >
+                查看入门级推荐 →
+              </button>
+              <button
+                onClick={() => setHasSeenGuide(true)}
+                className="px-4 py-2 text-sm text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-all"
+              >
+                我知道了
+              </button>
+            </div>
+          </div>
+        </Card>
+      )}
 
       {!showFavoritesOnly && (
         <Card hover={false}>
