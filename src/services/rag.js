@@ -23,15 +23,14 @@ const topicDocs = topics.map((t) => ({
   searchText: t.title + ' ' + t.description + ' ' + t.fields.join(' ') + ' ' + t.major + ' ' + t.innovations.join(' '),
 }));
 
-const literatureDocs = literatures
-  .filter((l) => l.verified)
-  .map((l) => ({
-    type: 'literature',
-    id: l.id,
-    title: l.title,
-    content: l.abstract,
-    searchText: l.title + ' ' + l.abstract + ' ' + l.keywords.join(' ') + ' ' + l.authors + ' ' + l.field,
-  }));
+const literatureDocs = literatures.map((l) => ({
+  type: 'literature',
+  id: l.id,
+  title: l.title,
+  content: l.abstract,
+  searchText: l.title + ' ' + l.abstract + ' ' + l.keywords.join(' ') + ' ' + l.authors + ' ' + l.field,
+  verified: !!l.verified,
+}));
 
 const competitionDocs = competitions.map((c) => ({
   type: 'competition',
@@ -134,9 +133,19 @@ export function buildContext(query) {
   }
 
   if (grouped.literature) {
-    context += '\n相关文献：\n';
-    for (const d of grouped.literature.slice(0, 3)) {
-      context += `- ${d.title}（${d.content.slice(0, 80)}...）\n`;
+    const verifiedLit = grouped.literature.filter((d) => d.verified);
+    const unverifiedLit = grouped.literature.filter((d) => !d.verified);
+    if (verifiedLit.length > 0) {
+      context += '\n相关文献（已核实）：\n';
+      for (const d of verifiedLit.slice(0, 3)) {
+        context += `- ${d.title}（${d.content.slice(0, 80)}...）\n`;
+      }
+    }
+    if (unverifiedLit.length > 0) {
+      context += '\n以下文献待核实，仅供参考：\n';
+      for (const d of unverifiedLit.slice(0, 2)) {
+        context += `- ${d.title}（${d.content.slice(0, 80)}...）【待核实】\n`;
+      }
     }
   }
 
