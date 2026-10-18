@@ -71,3 +71,27 @@ describe('文献数据完整性', () => {
     }
   });
 });
+describe('文献溯源 K8：verified 与 DOI', () => {
+  it('每条文献有 verified 字段（boolean）', () => {
+    for (const l of literatures) {
+      expect(l).toHaveProperty('verified');
+      expect(typeof l.verified).toBe('boolean');
+    }
+  });
+
+  it('verified:false 的文献 doi 为 null（清除假 DOI）', () => {
+    for (const l of literatures) {
+      if (l.verified === false) {
+        expect(l.doi).toBeNull();
+      }
+    }
+  });
+
+  it('verified:true 的文献 doi 可保留', () => {
+    for (const l of literatures) {
+      if (l.verified === true && l.doi !== null) {
+        expect(typeof l.doi).toBe('string');
+      }
+    }
+  });
+});

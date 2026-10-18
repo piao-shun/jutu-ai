@@ -263,7 +263,8 @@ function execGenerateProposalOutline({ title, keywords = [] }) {
 }
 
 function execAnalyzeNovelty({ title, keywords = [] }) {
-  const results = calculateTopicSimilarity(title, keywords, literatures);
+  const verifiedLits = literatures.filter((l) => l.verified);
+  const results = calculateTopicSimilarity(title, keywords, verifiedLits);
   const topSimilar = results.filter((r) => r.similarity > 5).slice(0, 10);
   const avgSim = topSimilar.length > 0
     ? Math.round(topSimilar.reduce((s, r) => s + r.similarity, 0) / topSimilar.length)

@@ -70,7 +70,8 @@ export default function LiteratureSearch({ favorites, onToggleFavorite }) {
       return;
     }
     const keywords = checkKeywords.split(/[,，\s]+/).filter(Boolean);
-    const results = calculateTopicSimilarity(checkTitle, keywords, allLits);
+    const verifiedLits = allLits.filter((l) => l.verified);
+    const results = calculateTopicSimilarity(checkTitle, keywords, verifiedLits);
     const topSimilar = results.filter((r) => r.similarity > 5).slice(0, 10);
     const fieldsCount = {};
     topSimilar.forEach((r) => { fieldsCount[r.field] = (fieldsCount[r.field] || 0) + 1; });
@@ -209,6 +210,7 @@ export default function LiteratureSearch({ favorites, onToggleFavorite }) {
               <div className="flex items-center gap-2">
                 <span className="text-xs text-gray-400">领域：{lit.field}</span>
                 {lit.source && <span className="px-1.5 py-0.5 text-xs bg-blue-50 text-blue-600 rounded">{lit.source}</span>}
+                {lit.verified === false && <span className="px-1.5 py-0.5 text-xs bg-amber-50 text-amber-600 rounded border border-amber-200" title="该文献尚未人工核实，不参与查重">待核实</span>}
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-jutu-500">引用 {lit.citations}</span>

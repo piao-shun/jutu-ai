@@ -688,4 +688,6 @@ literatures.forEach((l) => {
   if (l.field === '无人机/机器人') l.field = '无人机';
   if (!l.language) l.language = 'zh';
   if (!l.source) l.source = '内置';
+  if (l.verified === undefined) l.verified = false;
+  if (!l.verified) l.doi = null;
 });
