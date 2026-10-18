@@ -4,7 +4,7 @@ import { literatures } from '../data/literatures.js';
 import { competitions } from '../data/competitions.js';
 import { policies } from '../data/policies.js';
 import { BP_STEPS, bpRubricDimensions } from '../data/bpTemplates.js';
-import { tokenize, jaccardSimilarity, cosineSimilarityText } from '../utils/similarity.js';
+import { tokenize, jaccardSimilarity, cosineSimilarityText, buildTfIdfIndex, tfIdfSimilarity } from '../utils/similarity.js';
 
 const knowledgeDocs = knowledgeBase.map((k) => ({
   type: 'knowledge',
@@ -74,6 +74,8 @@ const bpDocs = [
 
 const ALL_DOCS = [...knowledgeDocs, ...topicDocs, ...literatureDocs, ...competitionDocs, ...policyDocs, ...bpDocs];
 
+const TF_IDF_INDEX = buildTfIdfIndex(ALL_DOCS);
+
 export function getPolicyFreshness(updatedAt) {
   if (!updatedAt) return { status: 'unknown', yearsOld: null, weight: 1 };
   const updated = new Date(updatedAt);
@@ -85,13 +87,11 @@ export function getPolicyFreshness(updatedAt) {
 }
 
 export function retrieve(query, topK = 5) {
-  const queryTokens = new Set(tokenize(query));
+  const { idf, docVectors } = TF_IDF_INDEX;
 
-  const scored = ALL_DOCS.map((doc) => {
-    const docTokens = new Set(tokenize(doc.searchText));
-    const jaccard = jaccardSimilarity(queryTokens, docTokens);
-    const cosine = cosineSimilarityText(query, doc.searchText);
-    let score = jaccard * 0.4 + cosine * 0.6;
+  const scored = ALL_DOCS.map((doc, i) => {
+    const tfidfSim = tfIdfSimilarity(query, docVectors[i], idf);
+    let score = tfidfSim;
     if (doc.type === 'policy') {
       const freshness = getPolicyFreshness(doc.updatedAt);
       score *= freshness.weight;

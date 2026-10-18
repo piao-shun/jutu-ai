@@ -81,3 +81,56 @@ export function findSimilarTopics(title, keywords, topics) {
     })
     .sort((a, b) => b.similarity - a.similarity);
 }
+export function buildTfIdfIndex(documents) {
+  const docTokens = documents.map((doc) => tokenize(doc.searchText || doc.content || ''));
+  const df = {};
+  docTokens.forEach((tokens) => {
+    const seen = new Set(tokens);
+    seen.forEach((t) => { df[t] = (df[t] || 0) + 1; });
+  });
+  const N = documents.length;
+  const idf = {};
+  Object.keys(df).forEach((t) => {
+    idf[t] = Math.log((N + 1) / (df[t] + 1)) + 1;
+  });
+  const docVectors = docTokens.map((tokens) => {
+    const tf = {};
+    tokens.forEach((t) => { tf[t] = (tf[t] || 0) + 1; });
+    const vec = {};
+    let norm = 0;
+    Object.keys(tf).forEach((t) => {
+      const weight = tf[t] * (idf[t] || 1);
+      vec[t] = weight;
+      norm += weight * weight;
+    });
+    norm = Math.sqrt(norm);
+    if (norm > 0) {
+      Object.keys(vec).forEach((t) => { vec[t] /= norm; });
+    }
+    return vec;
+  });
+  return { idf, docVectors };
+}
+
+export function tfIdfSimilarity(queryText, docVector, idf) {
+  const queryTokens = tokenize(queryText);
+  if (queryTokens.length === 0) return 0;
+  const tf = {};
+  queryTokens.forEach((t) => { tf[t] = (tf[t] || 0) + 1; });
+  const queryVec = {};
+  let norm = 0;
+  Object.keys(tf).forEach((t) => {
+    const weight = tf[t] * (idf[t] || 1);
+    queryVec[t] = weight;
+    norm += weight * weight;
+  });
+  norm = Math.sqrt(norm);
+  if (norm === 0) return 0;
+  Object.keys(queryVec).forEach((t) => { queryVec[t] /= norm; });
+
+  let dot = 0;
+  Object.keys(queryVec).forEach((t) => {
+    if (docVector[t]) dot += queryVec[t] * docVector[t];
+  });
+  return dot;
+}
