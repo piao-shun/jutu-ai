@@ -300,65 +300,43 @@
 - **自定义主题**：Tailwind 自定义 `jutu` 暖色系 + `dark` 暗色系双主题
 - **错误边界**：ErrorBoundary 组件捕获异常，优雅降级
 - **SEO 优化**：Open Graph / Twitter Card meta 标签
-- **华为云接入**：支持 OBS 静态托管 + OBS 数据存储 + ModelArts 在线推理（见下）
+- **华为云接入**：ModelArts 大模型推理（OpenAI 兼容协议）一键切换 + 代码托管于 CodeArts
 
 ---
 
 ## ☁️ 华为云接入
 
-炬途支持轻量接入华为云，提升数据可靠性和推理性能，不改变纯前端架构。
+炬途已实现**华为云 ModelArts 大模型推理接入**，代码托管于 CodeArts（GitCode），不改变纯前端架构。
 
-### 接入方案
+### AI 推理端点切换（已实现）
 
-| 服务 | 用途 | 配置 |
+支持任意 **OpenAI 兼容** 大模型端点，在「AI 助手」页面 ⚙ 设置中一键切换：
+
+| 端点 | 状态 | 说明 |
 |------|------|------|
-| **OBS** | 静态网站托管（替代 surge.sh） | `scripts/deploy-obs.sh` |
-| **OBS** | 文献/政策/课题数据 JSON 存储 | `src/services/obs.js` |
-| **ModelArts** | 在线推理（替代 DeepSeek API） | `src/config/ai.js` provider='modelarts' |
-
-### 快速接入
-
-```bash
-# 1. 导出数据为 JSON
-bash scripts/export-data.sh
-
-# 2. 上传数据到 OBS
-obsutil cp -r -flat dist-data/ obs://<bucket>/data/
-
-# 3. 部署到 OBS 静态托管
-bash scripts/deploy-obs.sh <bucket> obs.cn-north-4.myhuaweicloud.com
-```
-
-### 前端配置
-
-在应用中通过 localStorage 配置云端：
+| DeepSeek | 默认 | [获取 API Key](https://platform.deepseek.com/api_keys) |
+| 华为云 ModelArts | 已支持 | LLM 推理服务（OpenAI 兼容协议），学生账号有免费额度，接入地址以控制台显示为准 |
 
 ```javascript
-// 启用 OBS 数据加载
-saveCloudConfig({
-  enabled: true,
-  obs: { publicUrl: 'https://<bucket>.obs.cn-north-4.myhuaweicloud.com' }
-});
-
-// 切换到 ModelArts 推理（自动同步 provider/baseURL/model）
+// 切换到 ModelArts 推理（自动同步 provider/baseURL/model，防旧值残留）
 saveConfig({ apiKey: '<ModelArts API Key>' });
 applyProvider('modelarts');
 ```
 
-> 未配置云端时，自动回退到本地数据和 DeepSeek API，开箱即用。
 > ModelArts 接入地址以你开通的 LLM 推理服务控制台显示的"OpenAI 兼容接入地址"为准（`PROVIDERS.modelarts.baseURL`）。
+> 未配置 API Key 时，自动降级为智能问答模式，开箱即用。
 
 ### 开发与部署（华为云）
 
-| 环节 | 使用的华为云服务 | 说明 |
+| 环节 | 使用的华为云服务 | 状态 |
 |------|----------------|------|
-| 代码托管 | CodeArts 代码仓库 | 全量代码与提交历史托管于 CodeArts |
-| 持续集成/部署 | CodeArts 流水线 | main 分支 push 自动执行 构建→测试→部署，构建产物归档留档 |
-| 在线访问 | CodeArts 静态托管 | 生产构建产物托管于此，零成本 |
-| AI 推理（可选端点） | 华为云 ModelArts | 支持 OpenAI 兼容协议接入，学生免费额度 |
+| 代码托管 | CodeArts 代码仓库（GitCode） | ✅ 已托管，全量代码与提交历史 |
+| 持续集成/部署 | CodeArts 流水线 | 🔧 规划中，待在控制台配置（构建→测试→部署） |
+| 在线访问 | surge.sh（当前）/ CodeArts 静态托管（规划） | surge.sh 可访问 |
+| AI 推理（可选端点） | 华为云 ModelArts | ✅ 已支持 OpenAI 兼容协议接入 |
 
-> 流水线三阶段：`npm ci && npm run build` → `npm test`（vitest 175 用例）→ 部署 `dist/` 到静态托管。
-> 全程使用免费额度，未开通任何付费资源（OBS 付费、CDN 付费域名等）。
+> 流水线目标三阶段：`npm ci && npm run build` → `npm test`（vitest 175 用例）→ 部署 `dist/` 到静态托管。
+> 全程使用免费额度，未开通任何付费资源。
 
 ---
 
@@ -399,11 +377,10 @@ my-first-repo/
 │   │   ├── Profile.jsx         # 个人中心
 │   │   └── NotFound.jsx        # 404 页面
 │   ├── config/
-│   │   ├── ai.js               # AI 配置（模型/API/提示词，支持 ModelArts）
-│   │   └── cloud.js            # 华为云 OBS/ModelArts 配置
+│   │   └── ai.js               # AI 配置（双端点 PROVIDERS/applyProvider/提示词）
 │   ├── context/
 │   │   └── UIContext.jsx       # UI 上下文（confirm/toast 合并）
-│   ├── services/               # 智能体核心服务（10 个）
+│   ├── services/               # 智能体核心服务（9 个）
 │   │   ├── llm.js              # LLM 推理（OpenAI 兼容接口）
 │   │   ├── rag.js              # RAG 知识检索
 │   │   ├── tools.js            # 9 大工具定义与执行
@@ -413,7 +390,7 @@ my-first-repo/
 │   │   ├── aiGenerate.js       # AI 生成服务
 │   │   ├── bpReview.js         # 商业计划评审
 │   │   ├── proposalReview.js   # 申报书评审
-│   │   └── obs.js              # OBS 数据加载服务（华为云）
+
 │   ├── data/                   # 静态数据（12 个）
 │   │   ├── competitions.js     # 竞赛信息
 │   │   ├── knowledge.js        # 知识库
@@ -443,10 +420,7 @@ my-first-repo/
 │   ├── App.jsx                 # 主应用（路由 & 布局 & 悬浮助手）
 │   ├── main.jsx                # 入口
 │   └── index.css               # 全局样式
-├── docs/                       # 设计文档
-├── scripts/                    # 脚本
-│   ├── deploy-obs.sh           # OBS 部署脚本（华为云）
-│   └── export-data.sh          # 数据导出为 JSON（用于上传 OBS）
+├── docs/                       # 设计文档（含开发过程证明）
 ├── screenshots/                # 功能截图
 ├── index.html                  # SEO meta + PWA + SW 注册
 ├── vite.config.js
@@ -507,6 +481,36 @@ npm run preview
 ```
 
 构建产物输出至 `dist/` 目录，可部署至任意静态托管平台。
+
+---
+
+## 💡 差异化创新点：科创领域数据可信度治理机制
+
+同类科创辅助工具普遍直接注入检索结果，未对知识源本身的可信度做治理——LLM 检索到低质量甚至编造的文献会直接产生幻觉。炬途针对这一问题构建了一套**可落地的文献数据可信度治理机制**：
+
+### 1. DOI 验证与引用闭环
+
+- 内置 31 篇经 Crossref API 逐条验证的文献（Nature / Science / IEEE TPAMI / ACM Computing Surveys 等顶刊），每篇带可点开核验的真实 DOI
+- 数据层强约束：`verified: true` 必须有合法 DOI（正则 `^10\.\d{4,9}/`），无 DOI 不算已核实
+- 单元测试断言：**每个 verified 条目必须有合法 DOI**，防止"盲标已核实"回潮
+
+### 2. 捏造文献指纹检测
+
+- 模板标题指纹：`的研究进展与方法` / `Advances in XX` / `: A Comprehensive Study` 等模板词自动清除
+- 编号作者指纹：单字母作者（`J. Smith` / `A. Garcia`）、编号标题（`方法1/方法2`）自动拦截
+- DOI 前缀唯一性检测：同一前缀 ≥2 篇共享，孤立前缀标记复核
+
+### 3. RAG 分级注入
+
+- 已核实文献（verified + DOI）与待核实文献在 RAG 上下文中**分级展示**
+- 无已核实时显式提示"暂无已核实文献（含真实DOI），以下为待核实参考，仅供参考"，绝不冒充
+- 原则：**宁可 0 篇已核实 + 显式提示，也不让 AI 引用假论文**
+
+### 4. 防再犯断言体系
+
+- 17+ 条单元测试断言（模板标题/编号标题/单字母作者/编号作者/假 DOI/3 种模板摘要/异常摘要/DOI 前缀唯一性），任何后续贡献者引入捏造数据都会被测试拦截
+
+> 这套机制在开发过程中真实发挥作用：项目早期文献库曾含约一半捏造数据，经四轮审查-定位-清除-DOI 验证-加断言的治理闭环，从"造数据"变为"守数据"（详见 `docs/开发过程证明.md`）。
 
 ---
 
