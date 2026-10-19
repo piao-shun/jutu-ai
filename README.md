@@ -340,18 +340,25 @@ saveCloudConfig({
   obs: { publicUrl: 'https://<bucket>.obs.cn-north-4.myhuaweicloud.com' }
 });
 
-// 切换到 ModelArts 推理
-saveConfig({
-  provider: 'modelarts',
-  modelarts: {
-    baseURL: 'https://<modelarts-endpoint>/v1',
-    model: '<model-id>',
-    apiKey: '<api-key>'
-  }
-});
+// 切换到 ModelArts 推理（自动同步 provider/baseURL/model）
+saveConfig({ apiKey: '<ModelArts API Key>' });
+applyProvider('modelarts');
 ```
 
 > 未配置云端时，自动回退到本地数据和 DeepSeek API，开箱即用。
+> ModelArts 接入地址以你开通的 LLM 推理服务控制台显示的"OpenAI 兼容接入地址"为准（`PROVIDERS.modelarts.baseURL`）。
+
+### 开发与部署（华为云）
+
+| 环节 | 使用的华为云服务 | 说明 |
+|------|----------------|------|
+| 代码托管 | CodeArts 代码仓库 | 全量代码与提交历史托管于 CodeArts |
+| 持续集成/部署 | CodeArts 流水线 | main 分支 push 自动执行 构建→测试→部署，构建产物归档留档 |
+| 在线访问 | CodeArts 静态托管 | 生产构建产物托管于此，零成本 |
+| AI 推理（可选端点） | 华为云 ModelArts | 支持 OpenAI 兼容协议接入，学生免费额度 |
+
+> 流水线三阶段：`npm ci && npm run build` → `npm test`（vitest 175 用例）→ 部署 `dist/` 到静态托管。
+> 全程使用免费额度，未开通任何付费资源（OBS 付费、CDN 付费域名等）。
 
 ---
 
@@ -476,12 +483,18 @@ npm run dev
 
 ### 配置 AI 模型（可选）
 
-1. 进入应用后点击「AI 助手」页面
-2. 点击右上角 ⚙ 设置图标
-3. 输入 DeepSeek API Key（[获取地址](https://platform.deepseek.com/api_keys)）
-4. 开始对话，智能体将自动调用 RAG 和 9 大工具
+炬途支持任意 **OpenAI 兼容** 大模型端点，内置两个一键切换的预设：
 
-> 未配置 API Key 时，AI 助手自动降级为智能问答模式（本地知识库 + RAG 检索），开箱即用。
+| 端点 | 说明 |
+|------|------|
+| DeepSeek | 默认端点，[获取 API Key](https://platform.deepseek.com/api_keys) |
+| 华为云 ModelArts | LLM 推理服务（OpenAI 兼容协议），学生账号有免费额度，接入地址以控制台显示为准 |
+
+1. 进入「AI 助手」页面，点击右上角 ⚙ 设置图标
+2. 选择模型端点（切换时自动更新 baseURL 与模型名）
+3. 输入对应平台的 API Key 并开始对话
+
+> 未配置 API Key 时，自动降级为智能问答模式（本地知识库 + RAG 检索），开箱即用。
 
 ### 构建部署
 

@@ -1,15 +1,28 @@
+// 支持的大模型端点（均为 OpenAI 兼容协议，切换即生效）
+export const PROVIDERS = {
+  deepseek: {
+    label: 'DeepSeek',
+    baseURL: 'https://api.deepseek.com/v1',
+    model: 'deepseek-chat',
+    keyUrl: 'https://platform.deepseek.com/api_keys',
+    keyHint: 'DeepSeek 开放平台 API Key',
+  },
+  modelarts: {
+    label: '华为云 ModelArts（LLM 推理，OpenAI 兼容）',
+    baseURL: 'https://api.modelarts.gov.cn/v1',
+    model: 'qwen2.5-72b-instruct',
+    keyUrl: 'https://console.huaweicloud.com/modelarts/',
+    keyHint: 'ModelArts LLM 推理服务 API Key（学生账号有免费额度）',
+  },
+};
+
 const AI_CONFIG = {
   provider: 'deepseek',
-  baseURL: 'https://api.deepseek.com/v1',
-  model: 'deepseek-chat',
+  baseURL: PROVIDERS.deepseek.baseURL,
+  model: PROVIDERS.deepseek.model,
   apiKey: '',
   temperature: 0.7,
   maxTokens: 2000,
-  modelarts: {
-    baseURL: '',
-    model: '',
-    apiKey: '',
-  },
   systemPrompt: `你是"炬途"，一个专注于高校科技创新竞赛的垂直智能体助手。
 
 你的能力边界：
@@ -31,23 +44,14 @@ const AI_CONFIG = {
 
 export function getConfig() {
   const stored = localStorage.getItem('jutu_ai_config');
-  let cfg = AI_CONFIG;
   if (stored) {
     try {
-      cfg = { ...AI_CONFIG, ...JSON.parse(stored) };
+      return { ...AI_CONFIG, ...JSON.parse(stored) };
     } catch {
       // ignore
     }
   }
-  if (cfg.provider === 'modelarts' && cfg.modelarts && cfg.modelarts.baseURL) {
-    return {
-      ...cfg,
-      baseURL: cfg.modelarts.baseURL,
-      model: cfg.modelarts.model || cfg.model,
-      apiKey: cfg.modelarts.apiKey || cfg.apiKey,
-    };
-  }
-  return cfg;
+  return AI_CONFIG;
 }
 
 export function saveConfig(updates) {
@@ -55,6 +59,14 @@ export function saveConfig(updates) {
   const next = { ...current, ...updates };
   localStorage.setItem('jutu_ai_config', JSON.stringify(next));
   return next;
+}
+
+// 切换模型端点：同步更新 provider/baseURL/model，
+// 必须显式覆盖存储里的旧值，否则旧 baseURL 会一直残留
+export function applyProvider(providerId) {
+  const p = PROVIDERS[providerId];
+  if (!p) return null;
+  return saveConfig({ provider: providerId, baseURL: p.baseURL, model: p.model });
 }
 
 export function hasApiKey() {

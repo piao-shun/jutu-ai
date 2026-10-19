@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { knowledgeBase, knowledgeCategories } from '../data/knowledge.js';
 import { runAgent } from '../services/agent.js';
 import { offlineAnswer } from '../services/offline.js';
-import { hasApiKey, getConfig, saveConfig } from '../config/ai.js';
+import { hasApiKey, getConfig, saveConfig, applyProvider, PROVIDERS } from '../config/ai.js';
 import { useUI } from '../context/UIContext.jsx';
 import { getFollowUpSuggestions } from '../utils/followUp.js';
 import { isSpeechSupported, startListening, stopListening } from '../utils/speech.js';
@@ -28,6 +28,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
   const [currentPhase, setCurrentPhase] = useState('');
   const [showSettings, setShowSettings] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState('');
+  const [provider, setProvider] = useState(getConfig().provider || 'deepseek');
   const [mode, setMode] = useState(hasApiKey() ? 'ai' : 'offline');
   const { confirm } = useUI();
   const [followUps, setFollowUps] = useState([]);
@@ -173,6 +174,11 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
     setMode('offline');
   };
 
+  const switchProvider = (id) => {
+    applyProvider(id);
+    setProvider(id);
+  };
+
   const quickQuestions = (category) => knowledgeBase.filter((k) => k.category === category).slice(0, 3);
   const clearHistory = async () => { const ok = await confirm('确定清空聊天记录？'); if (ok) setChatHistory([]); };
 
@@ -218,10 +224,47 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
       {showSettings && (
         <div className="bg-white rounded-xl shadow-soft border border-jutu-100/50 p-4 space-y-3">
           <h3 className="text-sm font-semibold text-dark-700">AI 模式设置</h3>
+          <div className="mb-3">
+            <label className="text-sm font-medium text-dark-700 mb-1 block">模型端点</label>
+            <select
+              value={provider}
+              onChange={(e) => switchProvider(e.target.value)}
+              className="input"
+            >
+              {Object.entries(PROVIDERS).map(([id, p]) => (
+                <option key={id} value={id}>{p.label}</option>
+              ))}
+            </select>
+            <p className="text-xs text-gray-400 mt-1">
+              当前：{PROVIDERS[provider].keyHint}
+            </p>
+          </div>
           <div className="bg-jutu-50 rounded-lg p-3 text-xs text-jutu-700 space-y-1">
             <p>✅ <b>智能问答模式</b>（默认）：无需API Key，基于本地知识库+RAG检索，开箱即用</p>
-            <p>🚀 <b>AI增强模式</b>（可选）：接入DeepSeek大模型，支持工具调用+任务规划+反思闭环</p>
+            <p>🚀 <b>AI增强模式</b>（可选）：接入{PROVIDERS[provider]?.label || '大模型'}，支持工具调用+任务规划+反思闭环</p>
           </div>
+          {hasApiKey() ? (
+            <div className="space-y-2">
+              <p className="text-xs text-green-600">✅ 已配置 {PROVIDERS[provider]?.label || '模型'} API Key（{getConfig().apiKey.slice(0, 8)}...），当前为AI增强模式</p>
+              <button onClick={removeApiKey} className="px-4 py-1.5 text-sm text-red-600 bg-red-50 rounded-lg border border-red-200 hover:bg-red-100">移除 API Key（切换到智能问答模式）</button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-xs text-gray-500">输入 {PROVIDERS[provider]?.label || '模型'} API Key 启用 AI 增强模式（可选）：</p>
+              <input
+                type="password"
+                value={apiKeyInput}
+                onChange={(e) => setApiKeyInput(e.target.value)}
+                className="input"
+                placeholder="sk-...（留空则使用智能问答模式）"
+              />
+              <div className="flex gap-2">
+                <button onClick={saveApiKey} className="px-4 py-1.5 text-sm text-white bg-jutu-500 rounded-lg hover:bg-jutu-600">保存并启用AI增强</button>
+                <a href={PROVIDERS[provider]?.keyUrl || '#'} target="_blank" rel="noopener" className="px-4 py-1.5 text-sm text-jutu-600 bg-jutu-50 rounded-lg border border-jutu-200 hover:bg-jutu-100">获取 API Key →</a>
+              </div>
+            </div>
+          )}
+        </div>
           {hasApiKey() ? (
             <div className="space-y-2">
               <p className="text-xs text-green-600">✅ 已配置 API Key ({getConfig().apiKey.slice(0, 8)}...)，当前为AI增强模式</p>
