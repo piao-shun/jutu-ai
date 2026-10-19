@@ -29,3 +29,10 @@ Thumbs.db
 # Temporary files
 *.tmp
 *.bak
+
+# One-off data/audit/screenshot scripts (keep pre-push only)
+scripts/*.js
+scripts/*.cjs
+scripts/*.mjs
+scripts/*.json
+!scripts/pre-push
