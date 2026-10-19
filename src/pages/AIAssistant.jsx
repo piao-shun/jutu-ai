@@ -265,28 +265,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
             </div>
           )}
         </div>
-          {hasApiKey() ? (
-            <div className="space-y-2">
-              <p className="text-xs text-green-600">✅ 已配置 API Key ({getConfig().apiKey.slice(0, 8)}...)，当前为AI增强模式</p>
-              <button onClick={removeApiKey} className="px-4 py-1.5 text-sm text-red-600 bg-red-50 rounded-lg border border-red-200 hover:bg-red-100">移除 API Key（切换到智能问答模式）</button>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <p className="text-xs text-gray-500">输入 DeepSeek API Key 启用 AI 增强模式（可选）：</p>
-              <input
-                type="password"
-                value={apiKeyInput}
-                onChange={(e) => setApiKeyInput(e.target.value)}
-                className="input"
-                placeholder="sk-...（留空则使用智能问答模式）"
-              />
-              <div className="flex gap-2">
-                <button onClick={saveApiKey} className="px-4 py-1.5 text-sm text-white bg-jutu-500 rounded-lg hover:bg-jutu-600">保存并启用AI增强</button>
-                <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener" className="px-4 py-1.5 text-sm text-jutu-600 bg-jutu-50 rounded-lg border border-jutu-200 hover:bg-jutu-100">获取 API Key →</a>
-              </div>
-            </div>
-          )}
-        </div>
+
       )}
 
       <div className="bg-white rounded-xl shadow-soft border border-jutu-100/50 p-4">
