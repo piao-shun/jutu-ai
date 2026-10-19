@@ -1,7 +1,7 @@
 {
   "name": "jutu",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.6.0",
   "description": "炬途 - AI校园科创方案助手：助力高校师生科技创新竞赛的AI辅助工具",
   "type": "module",
   "scripts": {

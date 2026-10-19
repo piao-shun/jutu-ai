@@ -2,6 +2,25 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/) 规范。
 
+## [1.6.0] - 2026-10-19
+
+### 新增
+- 答辩评分接入大模型真实评估：有 API Key 时由 LLM 按"内容质量而非字数"逐维度评分，输出评委点评 + 针对性建议；无 Key / 超时 / 异常自动降级为规则评分并明确标注
+- LLM 评分超时保护（60s Promise.race）+ JSON 稳健解析 + 分数夹取 0-100
+- AIAssistant 双模型端点切换：DeepSeek / 华为云 ModelArts（OpenAI 兼容协议，一键切换 baseURL+model）
+- README 新增「差异化创新点：科创领域数据可信度治理机制」章节
+- docs/开发过程证明.md：码道深度使用记录（Prompt 实录 + 数据治理四轮闭环 + 调试排错）
+- 答辩评分 LLM 降级路径单测（超时/解析失败/越界夹取）
+
+### 修复
+- 答辩 LLM 评分无超时保护：请求挂起时按钮卡在"评分中"→ 60s 超时降级
+- AIAssistant.jsx 编辑残留导致重复 JSX 块（构建语法错误）
+- README 平台命名修正：代码托管如实标注为 AtomGit（clone 地址修正）
+- README 华为云接入表述如实精简：CodeArts（开发智能体）+ ModelArts（推理端点）
+
+### 移除
+- OBS 静态托管/数据存储死代码（obs.js/cloud.js/deploy-obs.sh）：功能未启用且无业务调用，删除以保持文档与代码一致
+
 ## [1.5.0] - 2026-10-17
 
 ### 新增

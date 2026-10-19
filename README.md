@@ -331,7 +331,7 @@ applyProvider('modelarts');
 
 | 环节 | 使用的服务 | 状态 |
 |------|-----------|------|
-| 代码托管 | AtomGit（remote：gitcode.com/tybx_/my-first-repo，解析到 AtomGit 平台） | ✅ 已托管，全量代码与提交历史 |
+| 代码托管 | AtomGit（`atomgit.com/tybx_/my-first-repo`） | ✅ 已托管，全量代码与提交历史 |
 | 开发智能体 | 华为云 CodeArts（代码智能体） | ✅ 使用中（.codeartsdoer/ 配置目录为证），辅助代码生成/Bug 定位/测试/文档 |
 | 持续集成/部署 | CodeArts 流水线（AtomGit 内置 Pipeline/Actions） | 🔧 规划中，待在平台配置（构建→测试→部署） |
 | 在线访问 | surge.sh（当前）/ 静态托管（规划） | surge.sh 可访问 |
