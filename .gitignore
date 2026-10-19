@@ -29,6 +29,7 @@ Thumbs.db
 # Temporary files
 *.tmp
 *.bak
+*.zip
 
 # One-off data/audit/screenshot scripts (keep pre-push only)
 scripts/*.js
