@@ -256,6 +256,7 @@
 - 基于申报书内容的 AI 模拟评委提问（defenseQuestions 数据支撑）
 - 针对性训练，提升答辩表现
 - **联动**：申报书数据注入答辩场景，模拟真实评审
+- **AI 智能评分**：有 API Key 时调用大模型评分，无 Key 或超时自动降级规则评分并标注
 
 ### 👤 个人中心
 - 用户画像（专业、年级、兴趣方向）
@@ -444,7 +445,7 @@ my-first-repo/
 
 ```bash
 # 克隆仓库
-git clone https://gitcode.com/tybx_/my-first-repo.git
+git clone https://atomgit.com/tybx_/my-first-repo.git
 cd my-first-repo
 
 # 安装依赖

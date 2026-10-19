@@ -11,6 +11,8 @@ vi.mock('../llm.js', () => ({
 
 import { scoreDefenseAnswer } from '../defenseReview.js';
 import { scoringDimensions } from '../../data/defenseQuestions.js';
+import { hasApiKey } from '../../config/ai.js';
+import { callLLM } from '../llm.js';
 
 const QUESTION = { q: '请介绍你的项目创新点', hints: [] };
 const ANSWER = '本项目采用首先其次的结构化方案，通过深度学习实现自动化处理，准确率达95%，例如在测试集上验证了效果，相比现有方案有创新性的改进。';
@@ -63,5 +65,14 @@ describe('defenseReview 答辩评分', () => {
     const result = await scoreDefenseAnswer('好', QUESTION);
     expect(result.mode).toBe('rule');
     expect(result.total).toBeGreaterThanOrEqual(0);
+  });
+
+  it('LLM 超时/异常时降级规则评分并标 degraded=true', async () => {
+    vi.mocked(hasApiKey).mockReturnValue(true);
+    vi.mocked(callLLM).mockRejectedValue(new Error('LLM 评分超时'));
+    const result = await scoreDefenseAnswer(ANSWER, QUESTION);
+    expect(result.mode).toBe('rule');
+    expect(result.degraded).toBe(true);
+    expect(result.llmError).toContain('超时');
   });
 });
