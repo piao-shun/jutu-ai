@@ -300,6 +300,58 @@
 - **自定义主题**：Tailwind 自定义 `jutu` 暖色系 + `dark` 暗色系双主题
 - **错误边界**：ErrorBoundary 组件捕获异常，优雅降级
 - **SEO 优化**：Open Graph / Twitter Card meta 标签
+- **华为云接入**：支持 OBS 静态托管 + OBS 数据存储 + ModelArts 在线推理（见下）
+
+---
+
+## ☁️ 华为云接入
+
+炬途支持轻量接入华为云，提升数据可靠性和推理性能，不改变纯前端架构。
+
+### 接入方案
+
+| 服务 | 用途 | 配置 |
+|------|------|------|
+| **OBS** | 静态网站托管（替代 surge.sh） | `scripts/deploy-obs.sh` |
+| **OBS** | 文献/政策/课题数据 JSON 存储 | `src/services/obs.js` |
+| **ModelArts** | 在线推理（替代 DeepSeek API） | `src/config/ai.js` provider='modelarts' |
+
+### 快速接入
+
+```bash
+# 1. 导出数据为 JSON
+bash scripts/export-data.sh
+
+# 2. 上传数据到 OBS
+obsutil cp -r -flat dist-data/ obs://<bucket>/data/
+
+# 3. 部署到 OBS 静态托管
+bash scripts/deploy-obs.sh <bucket> obs.cn-north-4.myhuaweicloud.com
+```
+
+### 前端配置
+
+在应用中通过 localStorage 配置云端：
+
+```javascript
+// 启用 OBS 数据加载
+saveCloudConfig({
+  enabled: true,
+  obs: { publicUrl: 'https://<bucket>.obs.cn-north-4.myhuaweicloud.com' }
+});
+
+// 切换到 ModelArts 推理
+saveConfig({
+  provider: 'modelarts',
+  modelarts: {
+    baseURL: 'https://<modelarts-endpoint>/v1',
+    model: '<model-id>',
+    apiKey: '<api-key>'
+  }
+});
+```
+
+> 未配置云端时，自动回退到本地数据和 DeepSeek API，开箱即用。
 
 ---
 
@@ -340,10 +392,11 @@ my-first-repo/
 │   │   ├── Profile.jsx         # 个人中心
 │   │   └── NotFound.jsx        # 404 页面
 │   ├── config/
-│   │   └── ai.js               # AI 配置（模型/API/提示词）
+│   │   ├── ai.js               # AI 配置（模型/API/提示词，支持 ModelArts）
+│   │   └── cloud.js            # 华为云 OBS/ModelArts 配置
 │   ├── context/
 │   │   └── UIContext.jsx       # UI 上下文（confirm/toast 合并）
-│   ├── services/               # 智能体核心服务（9 个）
+│   ├── services/               # 智能体核心服务（10 个）
 │   │   ├── llm.js              # LLM 推理（OpenAI 兼容接口）
 │   │   ├── rag.js              # RAG 知识检索
 │   │   ├── tools.js            # 9 大工具定义与执行
@@ -352,7 +405,8 @@ my-first-repo/
 │   │   ├── academicApi.js      # 学术 API（Semantic Scholar + OpenAlex）
 │   │   ├── aiGenerate.js       # AI 生成服务
 │   │   ├── bpReview.js         # 商业计划评审
-│   │   └── proposalReview.js   # 申报书评审
+│   │   ├── proposalReview.js   # 申报书评审
+│   │   └── obs.js              # OBS 数据加载服务（华为云）
 │   ├── data/                   # 静态数据（12 个）
 │   │   ├── competitions.js     # 竞赛信息
 │   │   ├── knowledge.js        # 知识库
@@ -383,6 +437,9 @@ my-first-repo/
 │   ├── main.jsx                # 入口
 │   └── index.css               # 全局样式
 ├── docs/                       # 设计文档
+├── scripts/                    # 脚本
+│   ├── deploy-obs.sh           # OBS 部署脚本（华为云）
+│   └── export-data.sh          # 数据导出为 JSON（用于上传 OBS）
 ├── screenshots/                # 功能截图
 ├── index.html                  # SEO meta + PWA + SW 注册
 ├── vite.config.js

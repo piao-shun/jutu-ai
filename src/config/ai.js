@@ -5,6 +5,11 @@ const AI_CONFIG = {
   apiKey: '',
   temperature: 0.7,
   maxTokens: 2000,
+  modelarts: {
+    baseURL: '',
+    model: '',
+    apiKey: '',
+  },
   systemPrompt: `你是"炬途"，一个专注于高校科技创新竞赛的垂直智能体助手。
 
 你的能力边界：
@@ -26,14 +31,23 @@ const AI_CONFIG = {
 
 export function getConfig() {
   const stored = localStorage.getItem('jutu_ai_config');
+  let cfg = AI_CONFIG;
   if (stored) {
     try {
-      return { ...AI_CONFIG, ...JSON.parse(stored) };
+      cfg = { ...AI_CONFIG, ...JSON.parse(stored) };
     } catch {
       // ignore
     }
   }
-  return AI_CONFIG;
+  if (cfg.provider === 'modelarts' && cfg.modelarts && cfg.modelarts.baseURL) {
+    return {
+      ...cfg,
+      baseURL: cfg.modelarts.baseURL,
+      model: cfg.modelarts.model || cfg.model,
+      apiKey: cfg.modelarts.apiKey || cfg.apiKey,
+    };
+  }
+  return cfg;
 }
 
 export function saveConfig(updates) {
