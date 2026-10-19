@@ -300,13 +300,13 @@
 - **自定义主题**：Tailwind 自定义 `jutu` 暖色系 + `dark` 暗色系双主题
 - **错误边界**：ErrorBoundary 组件捕获异常，优雅降级
 - **SEO 优化**：Open Graph / Twitter Card meta 标签
-- **华为云接入**：ModelArts 大模型推理（OpenAI 兼容协议）一键切换 + 代码托管于 CodeArts
+- **华为云接入**：ModelArts 大模型推理（OpenAI 兼容协议）一键切换 + CodeArts 代码智能体辅助开发（代码托管于 AtomGit）
 
 ---
 
 ## ☁️ 华为云接入
 
-炬途已实现**华为云 ModelArts 大模型推理接入**，代码托管于 CodeArts（GitCode），不改变纯前端架构。
+炬途已实现**华为云 ModelArts 大模型推理接入**，开发过程使用**华为云 CodeArts 代码智能体**，代码托管于 AtomGit，不改变纯前端架构。
 
 ### AI 推理端点切换（已实现）
 
@@ -326,13 +326,14 @@ applyProvider('modelarts');
 > ModelArts 接入地址以你开通的 LLM 推理服务控制台显示的"OpenAI 兼容接入地址"为准（`PROVIDERS.modelarts.baseURL`）。
 > 未配置 API Key 时，自动降级为智能问答模式，开箱即用。
 
-### 开发与部署（华为云）
+### 开发与部署
 
-| 环节 | 使用的华为云服务 | 状态 |
-|------|----------------|------|
-| 代码托管 | CodeArts 代码仓库（GitCode） | ✅ 已托管，全量代码与提交历史 |
-| 持续集成/部署 | CodeArts 流水线 | 🔧 规划中，待在控制台配置（构建→测试→部署） |
-| 在线访问 | surge.sh（当前）/ CodeArts 静态托管（规划） | surge.sh 可访问 |
+| 环节 | 使用的服务 | 状态 |
+|------|-----------|------|
+| 代码托管 | AtomGit（remote：gitcode.com/tybx_/my-first-repo，解析到 AtomGit 平台） | ✅ 已托管，全量代码与提交历史 |
+| 开发智能体 | 华为云 CodeArts（代码智能体） | ✅ 使用中（.codeartsdoer/ 配置目录为证），辅助代码生成/Bug 定位/测试/文档 |
+| 持续集成/部署 | CodeArts 流水线（AtomGit 内置 Pipeline/Actions） | 🔧 规划中，待在平台配置（构建→测试→部署） |
+| 在线访问 | surge.sh（当前）/ 静态托管（规划） | surge.sh 可访问 |
 | AI 推理（可选端点） | 华为云 ModelArts | ✅ 已支持 OpenAI 兼容协议接入 |
 
 > 流水线目标三阶段：`npm ci && npm run build` → `npm test`（vitest 175 用例）→ 部署 `dist/` 到静态托管。

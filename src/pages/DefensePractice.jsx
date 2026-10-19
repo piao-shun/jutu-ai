@@ -4,7 +4,8 @@ import Modal from '../components/Modal.jsx';
 import ProgressBar from '../components/ProgressBar.jsx';
 import { useLocalStorage } from '../hooks/useLocalStorage.js';
 import { useUI } from '../context/UIContext.jsx';
-import { defenseTypes, difficultyLevels, getRandomQuestions, scoreAnswer, scoringDimensions } from '../data/defenseQuestions.js';
+import { defenseTypes, difficultyLevels, getRandomQuestions, scoringDimensions } from '../data/defenseQuestions.js';
+import { scoreDefenseAnswer } from '../services/defenseReview.js';
 
 const PHASES = {
   SETUP: 'setup',
@@ -26,6 +27,7 @@ export default function DefensePractice({ userProfile }) {
   const [feedback, setFeedback] = useState(null);
   const [allScores, setAllScores] = useState([]);
   const [showHistory, setShowHistory] = useState(false);
+  const [scoring, setScoring] = useState(false);
 
   const currentQuestion = questions[currentIdx];
   const totalQuestions = questions.length;
@@ -44,15 +46,22 @@ export default function DefensePractice({ userProfile }) {
     setPhase(PHASES.ANSWERING);
   };
 
-  const submitAnswer = () => {
+  const submitAnswer = async () => {
     if (!answer.trim()) {
       showToast('请输入你的回答', 'error');
       return;
     }
-    const result = scoreAnswer(answer.trim(), currentQuestion);
-    setFeedback(result);
-    setAllScores((prev) => [...prev, { question: currentQuestion.q, answer: answer.trim(), ...result }]);
-    setPhase(PHASES.FEEDBACK);
+    setScoring(true);
+    try {
+      const result = await scoreDefenseAnswer(answer.trim(), currentQuestion);
+      setFeedback(result);
+      setAllScores((prev) => [...prev, { question: currentQuestion.q, answer: answer.trim(), ...result }]);
+      setPhase(PHASES.FEEDBACK);
+    } catch (err) {
+      showToast('评分失败，请重试', 'error');
+    } finally {
+      setScoring(false);
+    }
   };
 
   const nextQuestion = () => {
@@ -251,10 +260,10 @@ export default function DefensePractice({ userProfile }) {
             <span className="text-xs text-gray-400">{answer.length} 字</span>
             <button
               onClick={submitAnswer}
-              disabled={!answer.trim()}
+              disabled={!answer.trim() || scoring}
               className="px-6 py-2 bg-jutu-500 text-white rounded-lg font-medium hover:bg-jutu-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
             >
-              提交回答
+              {scoring ? '⏳ 评分中...' : '提交回答'}
             </button>
           </div>
         </Card>
@@ -290,6 +299,9 @@ export default function DefensePractice({ userProfile }) {
                 'bg-red-100 text-red-700'
               }`}>{feedback.level}</span>
             </div>
+            <p className={`text-xs mb-3 ${feedback.mode === 'llm' ? 'text-green-600' : 'text-gray-400'}`}>
+              {feedback.mode === 'llm' ? '🤖 AI 大模型评分（基于回答质量的真实评估）' : '📏 规则评分（字数+关键词，未配置 API Key；配置后可启用 AI 评分）'}
+            </p>
 
             <div className="space-y-2 mb-3">
               {scoringDimensions.map((dim) => (
