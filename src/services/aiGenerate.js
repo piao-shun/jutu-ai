@@ -3,7 +3,6 @@ import { hasApiKey } from '../config/ai.js';
 import { templateGenerateBP } from '../data/bpTemplates.js';
 import { retrieve } from './rag.js';
 
-const LLM_TIMEOUT = 60000;
 
 const FIELD_CONFIG = {
   background: { label: '研究背景', prompt: '请根据项目信息撰写研究背景，从行业现状和问题出发，用数据说明问题严重性。只输出正文，不要加标题。' },
@@ -92,26 +91,26 @@ export async function generateField(fieldKey, data) {
 
   try {
     const ctx = buildContext(data);
-    const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('LLM 请求超时，已降级为模板生成')), LLM_TIMEOUT)
-    );
 
     const messages = [
       { role: 'system', content: '你是"炬途"，一个专注于高校科技创新竞赛的助手。请根据项目信息生成申报书内容。只输出正文，不要加标题或前缀。' },
       { role: 'user', content: `项目名称：${ctx.projectName}\n参赛竞赛：${ctx.competition}\n项目类型：${ctx.projectType}\n已有背景：${ctx.background}\n\n${config.prompt}` },
     ];
 
-    const result = await Promise.race([
-      callLLM({ messages, temperature: 0.7 }),
-      timeoutPromise,
-    ]);
+    // 超时改由 llm.js 的 AbortController 真取消（60s），不再套外层 Promise.race 假超时：
+    // 那层 race 只是"不再等待"，请求仍会在后台跑完白白消耗；真取消后该隐患一并消失。
+    const result = await callLLM({ messages, temperature: 0.7 });
 
     const text = cleanLLMOutput(result.content);
     if (!text) throw new Error('LLM 返回空内容');
     return { text, degraded: false };
   } catch (err) {
     const text = templateGenerate(fieldKey, data);
-    return { text, degraded: true, error: err.message };
+    // 对外文案保持不变：超时（现为 llm.js 的"模型请求超时（Xms）"）统一提示原提示；其它错误原样透传
+    const error = err.message && err.message.includes('超时')
+      ? 'LLM 请求超时，已降级为模板生成'
+      : err.message;
+    return { text, degraded: true, error };
   }
 }
 
@@ -130,26 +129,25 @@ export async function generateBPField(fieldKey, data) {
     const ragContext = retrieve(`${name} ${config.label} 商业计划书`, 3);
     const ragText = ragContext.map((d) => `- ${d.title}：${d.content.slice(0, 150)}`).join('\n');
 
-    const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('LLM 请求超时，已降级为模板生成')), LLM_TIMEOUT)
-    );
-
     const messages = [
       { role: 'system', content: '你是"炬途"，一个专注于高校创新创业竞赛的助手。请根据项目信息和参考知识生成商业计划书内容。只输出正文，不要加标题或前缀。' },
       { role: 'user', content: `项目名称：${name}\n团队名称：${team}\n参赛竞赛：${data.competition || '互联网+'}\n已有信息：${JSON.stringify(Object.fromEntries(Object.entries(data).filter(([k]) => data[k])))}\n\n参考知识：\n${ragText}\n\n${config.prompt}` },
     ];
 
-    const result = await Promise.race([
-      callLLM({ messages, temperature: 0.7 }),
-      timeoutPromise,
-    ]);
+    // 超时改由 llm.js 的 AbortController 真取消（60s），不再套外层 Promise.race 假超时：
+    // 那层 race 只是"不再等待"，请求仍会在后台跑完白白消耗；真取消后该隐患一并消失。
+    const result = await callLLM({ messages, temperature: 0.7 });
 
     const text = cleanLLMOutput(result.content);
     if (!text) throw new Error('LLM 返回空内容');
     return { text, degraded: false };
   } catch (err) {
     const text = templateGenerateBP(fieldKey, data);
-    return { text, degraded: true, error: err.message };
+    // 对外文案保持不变：超时（现为 llm.js 的"模型请求超时（Xms）"）统一提示原提示；其它错误原样透传
+    const error = err.message && err.message.includes('超时')
+      ? 'LLM 请求超时，已降级为模板生成'
+      : err.message;
+    return { text, degraded: true, error };
   }
 }
 

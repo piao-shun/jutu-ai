@@ -2,7 +2,7 @@ import { callLLM } from './llm.js';
 import { getConfig, hasApiKey } from '../config/ai.js';
 import { scoreAnswer, scoringDimensions } from '../data/defenseQuestions.js';
 
-const LLM_TIMEOUT = 60000;
+
 const DIM_KEYS = scoringDimensions.map((d) => d.key);
 
 function calcTotal(scores) {
@@ -37,19 +37,9 @@ ${answer}
     { role: 'system', content: cfg.systemPrompt },
     { role: 'user', content: prompt },
   ];
-  let timeoutId;
-  const timeoutPromise = new Promise((_, reject) => {
-    timeoutId = setTimeout(() => reject(new Error('LLM 评分超时')), LLM_TIMEOUT);
-  });
-  let resp;
-  try {
-    resp = await Promise.race([
-      callLLM({ messages, temperature: 0.3, stream: false }),
-      timeoutPromise,
-    ]);
-  } finally {
-    clearTimeout(timeoutId);
-  }
+  // 超时改由 llm.js 的 AbortController 真取消（60s），不再套外层 Promise.race 假超时：
+  // 那层 race 超时后 callLLM 的请求仍在后台跑完；真取消后该隐患一并消失。
+  const resp = await callLLM({ messages, temperature: 0.3, stream: false });
   const content = typeof resp === 'string' ? resp : resp?.content;
   const match = typeof content === 'string' ? content.match(/\{[\s\S]*\}/) : null;
   if (!match) throw new Error('LLM 返回格式异常');
@@ -76,7 +66,9 @@ export async function scoreDefenseAnswer(answer, question) {
   try {
     return await scoreWithLLM(answer, question);
   } catch (err) {
-    console.warn('[defenseReview] LLM 评分失败，退回规则评分:', err.message);
-    return { ...ruleResult, mode: 'rule', degraded: true, llmError: err.message };
+    // 对外文案保持不变：超时（现为 llm.js 的"模型请求超时（Xms）"）统一提示"LLM 评分超时"
+    const message = err.message && err.message.includes('超时') ? 'LLM 评分超时' : err.message;
+    console.warn('[defenseReview] LLM 评分失败，退回规则评分:', message);
+    return { ...ruleResult, mode: 'rule', degraded: true, llmError: message };
   }
 }

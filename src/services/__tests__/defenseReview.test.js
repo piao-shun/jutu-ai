@@ -69,10 +69,10 @@ describe('defenseReview 答辩评分', () => {
 
   it('LLM 超时/异常时降级规则评分并标 degraded=true', async () => {
     vi.mocked(hasApiKey).mockReturnValue(true);
-    vi.mocked(callLLM).mockRejectedValue(new Error('LLM 评分超时'));
+    vi.mocked(callLLM).mockRejectedValue(new Error('模型请求超时（60000ms）'));
     const result = await scoreDefenseAnswer(ANSWER, QUESTION);
     expect(result.mode).toBe('rule');
     expect(result.degraded).toBe(true);
-    expect(result.llmError).toContain('超时');
+    expect(result.llmError).toBe('LLM 评分超时');
   });
 });
