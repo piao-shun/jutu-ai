@@ -7,161 +7,183 @@ import { searchImages } from '../data/imageLibrary.js';
 import { calculateTopicSimilarity, findSimilarTopics } from '../utils/similarity.js';
 import { retrieve } from './rag.js';
 
-export const TOOL_DEFINITIONS = [
+// 工具注册表：definition（传给 LLM API 的完整外层形状）与 handler（本地执行函数）在此单一注册。
+// TOOL_DEFINITIONS 与 executeTool 均由本表派生，新增工具只需在此追加一项，无需改动其他位置。
+// 注意：definition 必须保持 { type: 'function', function: { name, description, parameters } } 外层形状，
+// 因为 agent.js 会把它原样传给 LLM API 的 tools 参数。
+const TOOLS = [
   {
-    type: 'function',
-    function: {
-      name: 'search_topics',
-      description: '搜索科创选题。根据用户的专业、兴趣领域或关键词，返回匹配的选题推荐。',
-      parameters: {
-        type: 'object',
-        properties: {
-          query: { type: 'string', description: '搜索关键词' },
-          major: { type: 'string', description: '专业方向（可选）' },
-          field: { type: 'string', description: '感兴趣领域（可选）' },
-          difficulty: { type: 'string', enum: ['入门级', '进阶级', '挑战级'], description: '难度偏好（可选）' },
+    definition: {
+      type: 'function',
+      function: {
+        name: 'search_topics',
+        description: '搜索科创选题。根据用户的专业、兴趣领域或关键词，返回匹配的选题推荐。',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: '搜索关键词' },
+            major: { type: 'string', description: '专业方向（可选）' },
+            field: { type: 'string', description: '感兴趣领域（可选）' },
+            difficulty: { type: 'string', enum: ['入门级', '进阶级', '挑战级'], description: '难度偏好（可选）' },
+          },
+          required: ['query'],
         },
-        required: ['query'],
       },
     },
+    handler: execSearchTopics,
   },
   {
-    type: 'function',
-    function: {
-      name: 'search_literature',
-      description: '搜索学术文献。根据关键词返回相关文献列表，包含标题、作者、摘要、引用数等。',
-      parameters: {
-        type: 'object',
-        properties: {
-          query: { type: 'string', description: '搜索关键词' },
-          field: { type: 'string', description: '研究领域（可选）' },
+    definition: {
+      type: 'function',
+      function: {
+        name: 'search_literature',
+        description: '搜索学术文献。根据关键词返回相关文献列表，包含标题、作者、摘要、引用数等。',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: '搜索关键词' },
+            field: { type: 'string', description: '研究领域（可选）' },
+          },
+          required: ['query'],
         },
-        required: ['query'],
       },
     },
+    handler: execSearchLiterature,
   },
   {
-    type: 'function',
-    function: {
-      name: 'get_competitions',
-      description: '获取科技创新竞赛列表。返回当前可报名的竞赛信息，包含名称、级别、难度、截止日期等。',
-      parameters: { type: 'object', properties: {} },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'generate_proposal_outline',
-      description: '生成申报书大纲。根据选题标题和关键词，自动生成一份完整的申报书框架，包含研究背景、目标、创新点、技术路线等。',
-      parameters: {
-        type: 'object',
-        properties: {
-          title: { type: 'string', description: '项目标题' },
-          keywords: { type: 'array', items: { type: 'string' }, description: '关键词列表' },
-        },
-        required: ['title'],
+    definition: {
+      type: 'function',
+      function: {
+        name: 'get_competitions',
+        description: '获取科技创新竞赛列表。返回当前可报名的竞赛信息，包含名称、级别、难度、截止日期等。',
+        parameters: { type: 'object', properties: {} },
       },
     },
+    handler: execGetCompetitions,
   },
   {
-    type: 'function',
-    function: {
-      name: 'analyze_novelty',
-      description: '选题查重分析。输入选题标题和关键词，分析已有文献中的相似度，判断选题创新性，给出差异化建议。',
-      parameters: {
-        type: 'object',
-        properties: {
-          title: { type: 'string', description: '选题标题' },
-          keywords: { type: 'array', items: { type: 'string' }, description: '关键词列表' },
+    definition: {
+      type: 'function',
+      function: {
+        name: 'generate_proposal_outline',
+        description: '生成申报书大纲。根据选题标题和关键词，自动生成一份完整的申报书框架，包含研究背景、目标、创新点、技术路线等。',
+        parameters: {
+          type: 'object',
+          properties: {
+            title: { type: 'string', description: '项目标题' },
+            keywords: { type: 'array', items: { type: 'string' }, description: '关键词列表' },
+          },
+          required: ['title'],
         },
-        required: ['title'],
       },
     },
+    handler: execGenerateProposalOutline,
   },
   {
-    type: 'function',
-    function: {
-      name: 'get_majors_and_fields',
-      description: '获取所有支持的专业方向和研究领域列表。用于帮助用户选择筛选条件。',
-      parameters: { type: 'object', properties: {} },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'search_policy',
-      description: '搜索科技创新相关政策。根据关键词返回相关政策文件，包含政策名称、级别、发布部门、核心内容、申报条件、资助额度等。',
-      parameters: {
-        type: 'object',
-        properties: {
-          query: { type: 'string', description: '搜索关键词（如：大创、挑战杯、创业补贴、专利、税收优惠等）' },
-          level: { type: 'string', enum: ['国家级', '省级', '校级'], description: '政策级别筛选（可选）' },
-          category: { type: 'string', enum: ['竞赛申报', '资金扶持', '教育培训', '成果转化', '就业创业'], description: '政策类别筛选（可选）：竞赛申报（大创/挑战杯/互联网+/蓝桥杯/数学建模/竞赛奖励）、资金扶持（扶持/税收/奖学金/基金/孵化）、教育培训、成果转化（转化/知识产权/产学研）、就业创业' },
+    definition: {
+      type: 'function',
+      function: {
+        name: 'analyze_novelty',
+        description: '选题查重分析。输入选题标题和关键词，分析已有文献中的相似度，判断选题创新性，给出差异化建议。',
+        parameters: {
+          type: 'object',
+          properties: {
+            title: { type: 'string', description: '选题标题' },
+            keywords: { type: 'array', items: { type: 'string' }, description: '关键词列表' },
+          },
+          required: ['title'],
         },
-        required: ['query'],
       },
     },
+    handler: execAnalyzeNovelty,
   },
   {
-    type: 'function',
-    function: {
-      name: 'search_image',
-      description: '搜索与关键词相关的图片，用于商业计划书、申报书等文档配图。返回多张相关图片的URL和预览信息。',
-      parameters: {
-        type: 'object',
-        properties: {
-          query: { type: 'string', description: '图片搜索关键词（中英文均可，如：人工智能、education、startup、technology等）' },
-          count: { type: 'number', description: '返回图片数量（默认6，最多12）' },
-        },
-        required: ['query'],
+    definition: {
+      type: 'function',
+      function: {
+        name: 'get_majors_and_fields',
+        description: '获取所有支持的专业方向和研究领域列表。用于帮助用户选择筛选条件。',
+        parameters: { type: 'object', properties: {} },
       },
     },
+    handler: execGetMajorsAndFields,
   },
   {
-    type: 'function',
-    function: {
-      name: 'review_proposal',
-      description: '事实核验链。对申报书内容进行多维度核验，包括政策引用、竞赛信息、技术方案合理性、创新点实质性、团队完整性等，返回逐项核验结果和改进建议。',
-      parameters: {
-        type: 'object',
-        properties: {
-          title: { type: 'string', description: '项目标题' },
-          background: { type: 'string', description: '研究背景' },
-          innovations: { type: 'array', items: { type: 'string' }, description: '创新点列表' },
-          techRoute: { type: 'string', description: '技术路线' },
-          competition: { type: 'string', description: '参赛竞赛名称' },
-          members: { type: 'array', items: { type: 'string' }, description: '团队成员姓名列表' },
-          schedule: { type: 'string', description: '进度安排描述' },
+    definition: {
+      type: 'function',
+      function: {
+        name: 'search_policy',
+        description: '搜索科技创新相关政策。根据关键词返回相关政策文件，包含政策名称、级别、发布部门、核心内容、申报条件、资助额度等。',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: '搜索关键词（如：大创、挑战杯、创业补贴、专利、税收优惠等）' },
+            level: { type: 'string', enum: ['国家级', '省级', '校级'], description: '政策级别筛选（可选）' },
+            category: { type: 'string', enum: ['竞赛申报', '资金扶持', '教育培训', '成果转化', '就业创业'], description: '政策类别筛选（可选）：竞赛申报（大创/挑战杯/互联网+/蓝桥杯/数学建模/竞赛奖励）、资金扶持（扶持/税收/奖学金/基金/孵化）、教育培训、成果转化（转化/知识产权/产学研）、就业创业' },
+          },
+          required: ['query'],
         },
-        required: ['title'],
       },
     },
+    handler: execSearchPolicy,
+  },
+  {
+    definition: {
+      type: 'function',
+      function: {
+        name: 'search_image',
+        description: '搜索与关键词相关的图片，用于商业计划书、申报书等文档配图。返回多张相关图片的URL和预览信息。',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: '图片搜索关键词（中英文均可，如：人工智能、education、startup、technology等）' },
+            count: { type: 'number', description: '返回图片数量（默认6，最多12）' },
+          },
+          required: ['query'],
+        },
+      },
+    },
+    handler: execSearchImage,
+  },
+  {
+    definition: {
+      type: 'function',
+      function: {
+        name: 'review_proposal',
+        description: '事实核验链。对申报书内容进行多维度核验，包括政策引用、竞赛信息、技术方案合理性、创新点实质性、团队完整性等，返回逐项核验结果和改进建议。',
+        parameters: {
+          type: 'object',
+          properties: {
+            title: { type: 'string', description: '项目标题' },
+            background: { type: 'string', description: '研究背景' },
+            innovations: { type: 'array', items: { type: 'string' }, description: '创新点列表' },
+            techRoute: { type: 'string', description: '技术路线' },
+            competition: { type: 'string', description: '参赛竞赛名称' },
+            members: { type: 'array', items: { type: 'string' }, description: '团队成员姓名列表' },
+            schedule: { type: 'string', description: '进度安排描述' },
+          },
+          required: ['title'],
+        },
+      },
+    },
+    handler: execReviewProposal,
   },
 ];
 
+export const TOOL_DEFINITIONS = TOOLS.map((t) => t.definition);
+
+const HANDLERS = Object.fromEntries(
+  TOOLS.map((t) => [t.definition.function.name, t.handler])
+);
+
+// executeTool 只负责按名分发，不吞异常：handler 抛出的错误会原样向上传播，
+// 由 agent.js 的工具循环统一捕获并回填给模型（见 agent.js 中 executeTool 的调用处）。
+// 请勿在此处添加 try/catch，否则错误会在中途被吞掉，agent.js 的统一回填逻辑将收不到真实异常。
+// 未知工具名不抛异常，直接返回 { error } 对象，交由调用方按失败结果处理。
 export async function executeTool(name, args) {
-  switch (name) {
-    case 'search_topics':
-      return execSearchTopics(args);
-    case 'search_literature':
-      return execSearchLiterature(args);
-    case 'get_competitions':
-      return execGetCompetitions();
-    case 'generate_proposal_outline':
-      return execGenerateProposalOutline(args);
-    case 'analyze_novelty':
-      return execAnalyzeNovelty(args);
-    case 'get_majors_and_fields':
-      return execGetMajorsAndFields();
-    case 'search_policy':
-      return execSearchPolicy(args);
-    case 'search_image':
-      return await execSearchImage(args);
-    case 'review_proposal':
-      return execReviewProposal(args);
-    default:
-      return { error: `未知工具: ${name}` };
-  }
+  const handler = HANDLERS[name];
+  if (!handler) return { error: `未知工具：${name}` };
+  return handler(args);
 }
 
 function execSearchTopics({ query, major, field, difficulty }) {
