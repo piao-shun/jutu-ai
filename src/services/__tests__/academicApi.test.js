@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { searchSemanticScholar, searchOpenAlex, searchAcademic } from '../academicApi.js';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { searchSemanticScholar, searchOpenAlex, searchAcademic, fetchWithTimeout, API_TIMEOUT_MS } from '../academicApi.js';
 
 global.fetch = vi.fn();
 
@@ -121,5 +121,88 @@ describe('searchAcademic', () => {
       .mockResolvedValueOnce({ ok: true, json: async () => ({ results: [{ title: 'Fallback' }] }) });
     const results = await searchAcademic('test', 'auto');
     expect(results[0].title).toBe('Fallback');
+  });
+});
+describe('fetchWithTimeout 真取消（AbortController）', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  // 关键：mock fetch 必须监听 signal 的 abort 事件后自己 reject，
+  // 否则 abort 了 promise 也不会结束，测试会挂住直到超时。
+  function abortableFetch() {
+    return vi.fn((url, opts) => new Promise((_, reject) => {
+      opts.signal.addEventListener('abort', () => {
+        const e = new Error('The operation was aborted');
+        e.name = 'AbortError';
+        reject(e);
+      });
+    }));
+  }
+
+  it('导出常量 API_TIMEOUT_MS = 15000（原 API_TIMEOUT 语义不变）', () => {
+    expect(API_TIMEOUT_MS).toBe(15000);
+  });
+
+  it('传 ms=50，fetch 永不返回 → reject 且 message 含"请求超时"', async () => {
+    vi.stubGlobal('fetch', abortableFetch());
+    await expect(fetchWithTimeout('https://api.test/x', 50)).rejects.toThrow('请求超时（50ms）');
+  });
+
+  it('超时后 signal.aborted === true（证明是真取消，不是不再等）', async () => {
+    const fetchMock = abortableFetch();
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(fetchWithTimeout('https://api.test/x', 50)).rejects.toThrow('请求超时');
+    expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+  });
+
+  it('fake timers：结束后计时器全部清理（vi.getTimerCount() === 0）', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', abortableFetch());
+
+    const resultPromise = fetchWithTimeout('https://api.test/x', 1000);
+    const expectation = expect(resultPromise).rejects.toThrow('请求超时（1000ms）');
+    await vi.advanceTimersByTimeAsync(1000);
+    await expectation;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('fetch 正常返回 → res 正常透出，signal 未被 abort，计时器清理', async () => {
+    vi.useFakeTimers();
+    let receivedOpts = null;
+    vi.stubGlobal('fetch', vi.fn(async (url, opts) => {
+      receivedOpts = opts;
+      return { ok: true, json: async () => ({}) };
+    }));
+
+    const res = await fetchWithTimeout('https://api.test/x', 1000);
+
+    expect(res.ok).toBe(true);
+    expect(receivedOpts.signal.aborted).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('auto 降级：semantic 超时 → 自动改查 openalex 并返回其结果（降级语义不变）', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn((url, opts) => {
+      if (url.includes('semanticscholar')) {
+        return new Promise((_, reject) => {
+          opts.signal.addEventListener('abort', () => {
+            const e = new Error('The operation was aborted');
+            e.name = 'AbortError';
+            reject(e);
+          });
+        });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ results: [{ title: 'Fallback' }] }) });
+    }));
+
+    const resultPromise = searchAcademic('test', 'auto');
+    await vi.advanceTimersByTimeAsync(15000);
+    const results = await resultPromise;
+    expect(results[0].title).toBe('Fallback');
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

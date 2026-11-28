@@ -1,8 +1,23 @@
-const API_TIMEOUT = 15000;
+// 单次学术 API 请求的超时上限（毫秒）。导出常量是为了让测试能传小毫秒数验证
+// 超时行为，无需真等 15 秒。
+export const API_TIMEOUT_MS = 15000;
 
-function withTimeout(promise, ms = API_TIMEOUT) {
-  const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('请求超时')), ms));
-  return Promise.race([promise, timeout]);
+// 统一铁律：所有网络请求都用 AbortController 真取消，不用 Promise.race 假超时——
+// race 只是"不再等待"，fetch 仍会在后台跑完白白消耗；真取消后该隐患一并消失。
+// 成功失败都在 finally 里 clearTimeout，避免计时器泄漏。
+export async function fetchWithTimeout(url, ms = API_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      throw new Error(`请求超时（${ms}ms）`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function normalizeSemanticScholar(paper) {
@@ -58,7 +73,7 @@ function reconstructOpenAlexAbstract(invertedIndex) {
 
 export async function searchSemanticScholar(query, limit = 10) {
   const url = `https://api.semanticscholar.org/graph/v1/paper/search?query=${encodeURIComponent(query)}&limit=${limit}&fields=title,abstract,authors,year,citationCount,venue,externalIds,url,tldr`;
-  const res = await withTimeout(fetch(url));
+  const res = await fetchWithTimeout(url);
   if (!res.ok) throw new Error(`Semantic Scholar API 错误: ${res.status}`);
   const data = await res.json();
   return (data.data || []).map(normalizeSemanticScholar);
@@ -66,7 +81,7 @@ export async function searchSemanticScholar(query, limit = 10) {
 
 export async function searchOpenAlex(query, limit = 10) {
   const url = `https://api.openalex.org/works?search=${encodeURIComponent(query)}&per-page=${limit}`;
-  const res = await withTimeout(fetch(url));
+  const res = await fetchWithTimeout(url);
   if (!res.ok) throw new Error(`OpenAlex API 错误: ${res.status}`);
   const data = await res.json();
   return (data.results || []).map(normalizeOpenAlex);
