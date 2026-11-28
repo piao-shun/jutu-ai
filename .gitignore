@@ -37,3 +37,6 @@ scripts/*.cjs
 scripts/*.mjs
 scripts/*.json
 !scripts/pre-push
+# CodeArts 工具产物
+.codeartsdoer/
+.security/

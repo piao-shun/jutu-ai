@@ -51,8 +51,8 @@ function autoScore(d) {
   return s;
 }
 
-export function runFullReview(data) {
-  const reviewResult = executeTool('review_proposal', {
+export async function runFullReview(data) {
+  const reviewResult = await executeTool('review_proposal', {
     title: data.projectName || '',
     background: data.background || '',
     innovations: (data.innovations || []).map((i) => i.point || i || ''),

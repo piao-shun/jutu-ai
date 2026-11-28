@@ -108,7 +108,7 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
     showToast('草稿已保存', 'success');
   };
 
-  const saveProposal = () => {
+  const saveProposal = async () => {
     if (!data.projectName) {
       showToast('请先填写项目名称', 'error');
       return;
@@ -120,7 +120,7 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
     }
     showToast('申报书已保存', 'success');
 
-    const review = runFullReview(data);
+    const review = await runFullReview(data);
     setReviewResult(review);
     if (review.checklist.length > 0) {
       setShowChecklist(true);
@@ -130,8 +130,8 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
     }
   };
 
-  const rerunReview = () => {
-    const review = runFullReview(data);
+  const rerunReview = async () => {
+    const review = await runFullReview(data);
     setReviewResult(review);
     if (review.checklist.length === 0) {
       showToast(`审查通过！总分 ${review.totalScore}，可提交`, 'success');
@@ -392,7 +392,7 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
             <button onClick={() => { setImageQuery(data.projectName || ''); setShowImages(true); }} className="flex-shrink-0 px-4 py-2 text-sm text-purple-600 bg-purple-50 rounded-lg border border-purple-200 hover:bg-purple-100 transition-all">
               🖼 配图
             </button>
-            <button onClick={() => { setReviewResult(runFullReview(data)); setShowChecklist(true); }} className="flex-shrink-0 px-4 py-2 text-sm text-indigo-600 bg-indigo-50 rounded-lg border border-indigo-200 hover:bg-indigo-100 transition-all">
+            <button onClick={async () => { setReviewResult(await runFullReview(data)); setShowChecklist(true); }} className="flex-shrink-0 px-4 py-2 text-sm text-indigo-600 bg-indigo-50 rounded-lg border border-indigo-200 hover:bg-indigo-100 transition-all">
               📋 审查清单
             </button>
           </div>
