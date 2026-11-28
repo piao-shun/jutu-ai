@@ -39,15 +39,36 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
       for (const tc of response.tool_calls) {
         const toolName = tc.function.name;
         let toolArgs = {};
+        let argError = '';
+
         try {
-          toolArgs = JSON.parse(tc.function.arguments || '{}');
-        } catch {
-          // ignore parse error
+          const parsedArgs = JSON.parse(tc.function.arguments || '{}');
+          if (parsedArgs && typeof parsedArgs === 'object' && !Array.isArray(parsedArgs)) {
+            toolArgs = parsedArgs;
+          } else {
+            argError = '参数不是 JSON 对象';
+          }
+        } catch (err) {
+          argError = `参数不是合法 JSON（${err.message}）`;
         }
 
         if (onToolCall) onToolCall({ name: toolName, args: toolArgs, iteration });
 
-        const result = await executeTool(toolName, toolArgs);
+        let result;
+        if (argError) {
+          // 参数不合法时不要硬调：把问题回填给模型，让它自己改参数重来
+          result = { error: `工具 ${toolName} 的参数不合法：${argError}。请修正参数后重新调用。` };
+        } else {
+          try {
+            result = await executeTool(toolName, toolArgs);
+          } catch (err) {
+            // 工具抛错不要炸掉整个循环：回填错误，让模型换工具或直接回答
+            result = {
+              error: `工具 ${toolName} 执行失败：${err.message}。可以换一个工具，或基于已有信息回答。`,
+            };
+          }
+        }
+
         executedTools.push({ name: toolName, args: toolArgs, result });
 
         if (onToolResult) onToolResult({ name: toolName, result, iteration });
