@@ -1,6 +1,7 @@
 import { callLLM, buildSystemPrompt } from './llm.js';
 import { buildContext, retrieve, formatSources } from './rag.js';
 import { TOOL_DEFINITIONS, executeTool } from './tools.js';
+import { CONTEXT_LIMIT_TOKENS, CONTEXT_WARN_TOKENS, estimateMessagesTokens } from './tokenBudget.js';
 
 const MAX_ITERATIONS = 6;
 
@@ -37,9 +38,20 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
   const executedTools = [];
   const fingerprintCounts = new Map();
   let iteration = 0;
+  let lastEstimate = 0;
+  let contextWarned = false;
 
   while (iteration < MAX_ITERATIONS) {
     iteration++;
+
+    // Context 用量"量体温"：每轮开头估算一次 messages（只估不截，截断/摘要压缩是 3b）。
+    // 达到告警阈值时用标志位保证整个会话只 console.warn 一次，避免每轮刷屏。
+    lastEstimate = estimateMessagesTokens(messages);
+    if (!contextWarned && lastEstimate >= CONTEXT_WARN_TOKENS) {
+      contextWarned = true;
+      console.warn(`[context] 估算 ${lastEstimate} tokens，接近上限 ${CONTEXT_LIMIT_TOKENS}`);
+    }
+
     if (onStep) onStep({ phase: 'thinking', iteration });
 
     let response;
@@ -49,6 +61,15 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
         tools: TOOL_DEFINITIONS,
         stream: iteration === 1,
         onToken: iteration === 1 ? onToken : undefined,
+        onUsage: (usage) => {
+          // 用 API 返回的真实 usage 校准估算。口径说明：total_tokens 含本次输出 token，
+          // lastEstimate 只统计请求前的 messages，偏差数字仅供参考（校准目的，非严格等价）。
+          // 用 console.debug 而非 log：校准信息不能刷生产控制台。
+          if (typeof usage?.total_tokens !== 'number') return;
+          const diffPct = ((usage.total_tokens - lastEstimate) / usage.total_tokens) * 100;
+          const sign = diffPct >= 0 ? '+' : '';
+          console.debug(`[context] 估算 ${lastEstimate} / 实际 ${usage.total_tokens} tokens（偏差 ${sign}${diffPct.toFixed(1)}%）`);
+        },
       });
     } catch (err) {
       // 模型请求重试耗尽（超时/网络异常/服务端故障）：返回降级结果，不把异常抛到界面
@@ -57,6 +78,7 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
         sources,
         toolsUsed: executedTools.map((t) => t.name),
         iterations: iteration,
+        contextTokens: lastEstimate,
       };
     }
 
@@ -97,6 +119,7 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
             sources,
             toolsUsed: executedTools.map((t) => t.name),
             iterations: iteration,
+            contextTokens: lastEstimate,
           };
         }
 
@@ -159,6 +182,7 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
       toolsUsed: executedTools.map((t) => t.name),
       reflection,
       iterations: iteration,
+      contextTokens: lastEstimate,
     };
   }
 
@@ -167,6 +191,7 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
     sources,
     toolsUsed: executedTools.map((t) => t.name),
     iterations: iteration,
+    contextTokens: lastEstimate,
   };
 }
 

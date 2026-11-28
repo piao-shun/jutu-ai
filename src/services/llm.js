@@ -8,7 +8,7 @@ export const LLM_TIMEOUT_MS = 60000;
 // 400/401/403/404 属于参数错误、key 错误、无权限等确定性问题，重试也不会成功。
 const RETRYABLE_STATUS = [429, 500, 502, 503, 504];
 
-export async function callLLM({ messages, tools, temperature, stream, onToken, timeoutMs = LLM_TIMEOUT_MS }) {
+export async function callLLM({ messages, tools, temperature, stream, onToken, onUsage, timeoutMs = LLM_TIMEOUT_MS }) {
   const config = getConfig();
   if (!config.apiKey) {
     throw new Error('NO_API_KEY');
@@ -68,6 +68,11 @@ export async function callLLM({ messages, tools, temperature, stream, onToken, t
       }
 
       const data = await response.json();
+      // 非流式路径：把 API 返回的真实 usage 交给 onUsage 回调（用于校准估算）；
+      // 流式路径没有 usage，不调用（onUsage 允许为 undefined，不改变返回结构）。
+      if (onUsage && data.usage) {
+        onUsage(data.usage);
+      }
       return data.choices[0].message;
     } catch (err) {
       if (err.name === 'AbortError') {
