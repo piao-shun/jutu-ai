@@ -2,6 +2,7 @@ import { callLLM, buildSystemPrompt } from './llm.js';
 import { buildContext, retrieve, formatSources } from './rag.js';
 import { TOOL_DEFINITIONS, executeTool } from './tools.js';
 import { CONTEXT_LIMIT_TOKENS, CONTEXT_WARN_TOKENS, estimateMessagesTokens } from './tokenBudget.js';
+import { compressMessages } from './contextCompress.js';
 
 const MAX_ITERATIONS = 6;
 
@@ -26,7 +27,7 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
   const ragDocs = retrieve(query, 5);
   const sources = formatSources(ragDocs);
 
-  const messages = [
+  let messages = [
     { role: 'system', content: systemPrompt + ragContext },
     ...chatHistory.slice(-10).map((m) => ({
       role: m.role === 'ai' ? 'assistant' : 'user',
@@ -40,16 +41,31 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
   let iteration = 0;
   let lastEstimate = 0;
   let contextWarned = false;
+  // 3b 压缩状态：整个会话只压一次；before/afterTokens 记录压缩前后的估算值
+  let compressedOnce = false;
+  let beforeTokens = 0;
+  let afterTokens = 0;
 
   while (iteration < MAX_ITERATIONS) {
     iteration++;
 
-    // Context 用量"量体温"：每轮开头估算一次 messages（只估不截，截断/摘要压缩是 3b）。
+    // Context 用量"量体温"：每轮开头估算一次 messages。
     // 达到告警阈值时用标志位保证整个会话只 console.warn 一次，避免每轮刷屏。
     lastEstimate = estimateMessagesTokens(messages);
     if (!contextWarned && lastEstimate >= CONTEXT_WARN_TOKENS) {
       contextWarned = true;
       console.warn(`[context] 估算 ${lastEstimate} tokens，接近上限 ${CONTEXT_LIMIT_TOKENS}`);
+    }
+
+    // 3b 压缩：估算达到 LIMIT 且本会话还没压过时，按"轮"为单位压缩一次。
+    // compressMessages 返回新数组（不动调用方传入的原数组）；整单元替换保证 tool
+    // 消息永远紧跟对应的 assistant(tool_calls)，不产生孤儿 tool。压完重新估算一次。
+    if (!compressedOnce && lastEstimate >= CONTEXT_LIMIT_TOKENS) {
+      beforeTokens = lastEstimate;
+      messages = compressMessages(messages);
+      afterTokens = estimateMessagesTokens(messages);
+      lastEstimate = afterTokens;
+      compressedOnce = true;
     }
 
     if (onStep) onStep({ phase: 'thinking', iteration });
@@ -79,6 +95,9 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
         toolsUsed: executedTools.map((t) => t.name),
         iterations: iteration,
         contextTokens: lastEstimate,
+        compressed: compressedOnce,
+        beforeTokens,
+        afterTokens,
       };
     }
 
@@ -120,6 +139,9 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
             toolsUsed: executedTools.map((t) => t.name),
             iterations: iteration,
             contextTokens: lastEstimate,
+            compressed: compressedOnce,
+            beforeTokens,
+            afterTokens,
           };
         }
 
@@ -183,6 +205,9 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
       reflection,
       iterations: iteration,
       contextTokens: lastEstimate,
+      compressed: compressedOnce,
+      beforeTokens,
+      afterTokens,
     };
   }
 
@@ -192,6 +217,9 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
     toolsUsed: executedTools.map((t) => t.name),
     iterations: iteration,
     contextTokens: lastEstimate,
+    compressed: compressedOnce,
+    beforeTokens,
+    afterTokens,
   };
 }
 
