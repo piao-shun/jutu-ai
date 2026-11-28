@@ -89,7 +89,7 @@ describe('runAgent 工具循环', () => {
     expect(callArgs.messages).toHaveLength(12);
   });
 
-  it('工具参数 JSON 解析失败时用空对象', async () => {
+  it('工具参数 JSON 解析失败时不硬调工具，把错误回填给模型', async () => {
     callLLMMock
       .mockResolvedValueOnce({
         content: '',
@@ -101,7 +101,30 @@ describe('runAgent 工具循环', () => {
 
     await runAgent({ query: '测试', chatHistory: [], userProfile: null });
 
-    expect(executeToolMock).toHaveBeenCalledWith('search_topics', {});
+    expect(executeToolMock).not.toHaveBeenCalled();
+
+    const secondCallMessages = callLLMMock.mock.calls[1][0].messages;
+    const toolMsg = secondCallMessages.find((m) => m.role === 'tool');
+    expect(toolMsg.content).toContain('参数不合法');
+  });
+
+  it('工具抛错时不炸掉循环，回填错误后模型继续回答', async () => {
+    callLLMMock
+      .mockResolvedValueOnce({
+        content: '',
+        tool_calls: [{ id: 'tc1', function: { name: 'search_topics', arguments: '{"query":"x"}' } }],
+      })
+      .mockResolvedValueOnce({ content: '换个办法回答你', tool_calls: null });
+
+    executeToolMock.mockRejectedValue(new Error('网络超时'));
+
+    const result = await runAgent({ query: '测试', chatHistory: [], userProfile: null });
+
+    expect(result.content).toBe('换个办法回答你');
+
+    const secondCallMessages = callLLMMock.mock.calls[1][0].messages;
+    const toolMsg = secondCallMessages.find((m) => m.role === 'tool');
+    expect(toolMsg.content).toContain('执行失败');
   });
 });
 

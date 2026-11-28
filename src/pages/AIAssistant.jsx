@@ -241,7 +241,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
           </div>
           <div className="bg-jutu-50 rounded-lg p-3 text-xs text-jutu-700 space-y-1">
             <p>✅ <b>智能问答模式</b>（默认）：无需API Key，基于本地知识库+RAG检索，开箱即用</p>
-            <p>🚀 <b>AI增强模式</b>（可选）：接入{PROVIDERS[provider]?.label || '大模型'}，支持工具调用+任务规划+反思闭环</p>
+            <p>🚀 <b>AI增强模式</b>（可选）：接入{PROVIDERS[provider]?.label || '大模型'}，支持多轮工具调用与来源标注</p>
           </div>
           {hasApiKey() ? (
             <div className="space-y-2">
