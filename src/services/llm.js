@@ -1,6 +1,14 @@
 import { getConfig } from '../config/ai.js';
 
-export async function callLLM({ messages, tools, temperature, stream, onToken }) {
+// 单次模型请求的超时上限（毫秒）。callLLM 的 timeoutMs 参数默认取此值，
+// 仅为测试方便提供覆盖入口，生产调用方无需传参。
+export const LLM_TIMEOUT_MS = 60000;
+
+// 可重试的 HTTP 状态码：429 限流与 5xx 服务端临时故障。
+// 400/401/403/404 属于参数错误、key 错误、无权限等确定性问题，重试也不会成功。
+const RETRYABLE_STATUS = [429, 500, 502, 503, 504];
+
+export async function callLLM({ messages, tools, temperature, stream, onToken, timeoutMs = LLM_TIMEOUT_MS }) {
   const config = getConfig();
   if (!config.apiKey) {
     throw new Error('NO_API_KEY');
@@ -18,41 +26,78 @@ export async function callLLM({ messages, tools, temperature, stream, onToken })
     body.tool_choice = 'auto';
   }
 
-  const response = await fetch(`${config.baseURL}/chat/completions`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${config.apiKey}`,
-    },
-    body: JSON.stringify(body),
-  });
+  // 单次请求尝试：每次都 new 一个独立的 AbortController 并独立计时（fetch 的 signal 真正取消请求），
+  // 无论成功失败都在 finally 里 clearTimeout，避免计时器泄漏。
+  async function attempt() {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(`${config.baseURL}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${config.apiKey}`,
+        },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
 
-  if (!response.ok) {
-    const errText = await response.text();
-    let errJson;
-    try { errJson = JSON.parse(errText); } catch { errJson = null; }
-    
-    const friendlyErrors = {
-      401: 'API Key 无效，请检查配置',
-      402: 'API 余额不足，已自动切换到离线模式',
-      429: '请求过于频繁，请稍后再试',
-      500: 'AI 服务暂时不可用，已切换到离线模式',
-      503: 'AI 服务繁忙，已切换到离线模式',
-    };
-    
-    const friendlyMsg = friendlyErrors[response.status] || `AI 服务异常 (${response.status})`;
-    const error = new Error(friendlyMsg);
-    error.statusCode = response.status;
-    error.shouldFallback = [402, 500, 503].includes(response.status);
-    throw error;
+      if (!response.ok) {
+        const errText = await response.text();
+        let errJson;
+        try { errJson = JSON.parse(errText); } catch { errJson = null; }
+
+        const friendlyErrors = {
+          401: 'API Key 无效，请检查配置',
+          402: 'API 余额不足，已自动切换到离线模式',
+          429: '请求过于频繁，请稍后再试',
+          500: 'AI 服务暂时不可用，已切换到离线模式',
+          503: 'AI 服务繁忙，已切换到离线模式',
+        };
+
+        const friendlyMsg = friendlyErrors[response.status] || `AI 服务异常 (${response.status})`;
+        const error = new Error(friendlyMsg);
+        error.statusCode = response.status;
+        error.shouldFallback = [402, 500, 503].includes(response.status);
+        error.retryable = RETRYABLE_STATUS.includes(response.status);
+        throw error;
+      }
+
+      if (stream) {
+        return await handleStream(response, onToken);
+      }
+
+      const data = await response.json();
+      return data.choices[0].message;
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        // fetch / 流式读取被 abort 打断：转成明确的超时错误，并标记可重试
+        const timeoutError = new Error(`模型请求超时（${timeoutMs}ms）`);
+        timeoutError.retryable = true;
+        throw timeoutError;
+      }
+      if (err instanceof TypeError) {
+        // 网络错误（如 TypeError: Failed to fetch）：错误对象原样上抛，仅标记可重试
+        err.retryable = true;
+        throw err;
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
-  if (stream) {
-    return handleStream(response, onToken);
+  try {
+    return await attempt();
+  } catch (err) {
+    if (!err.retryable) throw err;
+    // 重试说明：这里重试的是"这一次模型调用"（重新发起一次相同的 HTTP 请求），
+    // 不会重放 agent.js 中已经执行过的工具——工具执行发生在 callLLM 成功返回之后，
+    // 因此重试没有任何业务副作用。
+    // 重试前等待 500ms；attempt 内部会重新 new AbortController 并重新计时，不复用已被 abort 的那个。
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    return await attempt();
   }
-
-  const data = await response.json();
-  return data.choices[0].message;
 }
 
 async function handleStream(response, onToken) {
@@ -116,9 +161,6 @@ export function buildSystemPrompt(userProfile) {
     if (userProfile.school) prompt += `\n- 学校：${userProfile.school}`;
     if (userProfile.major) prompt += `\n- 专业：${userProfile.major}`;
     if (userProfile.grade) prompt += `\n- 年级：${userProfile.grade}`;
-    if (userProfile.interests && userProfile.interests.length > 0) {
-      prompt += `\n- 兴趣方向：${userProfile.interests.join('、')}`;
-    }
     if (userProfile.experiences && userProfile.experiences.length > 0) {
       prompt += `\n- 过往经验：${userProfile.experiences.map(e => `${e.name}(${e.role},${e.year})`).join('；')}`;
     }

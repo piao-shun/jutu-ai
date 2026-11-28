@@ -42,12 +42,23 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
     iteration++;
     if (onStep) onStep({ phase: 'thinking', iteration });
 
-    const response = await callLLM({
-      messages,
-      tools: TOOL_DEFINITIONS,
-      stream: iteration === 1,
-      onToken: iteration === 1 ? onToken : undefined,
-    });
+    let response;
+    try {
+      response = await callLLM({
+        messages,
+        tools: TOOL_DEFINITIONS,
+        stream: iteration === 1,
+        onToken: iteration === 1 ? onToken : undefined,
+      });
+    } catch (err) {
+      // 模型请求重试耗尽（超时/网络异常/服务端故障）：返回降级结果，不把异常抛到界面
+      return {
+        content: '模型暂时没有响应（超时或网络异常），请稍后重试。',
+        sources,
+        toolsUsed: executedTools.map((t) => t.name),
+        iterations: iteration,
+      };
+    }
 
     if (response.tool_calls && response.tool_calls.length > 0) {
       messages.push(response);

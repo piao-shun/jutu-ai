@@ -312,3 +312,18 @@ describe('stableStringify 与工具调用指纹', () => {
     expect(stableStringify(undefined)).toBe('null');
   });
 });
+describe('runAgent 模型请求失败降级', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('callLLM 重试耗尽抛错时：返回降级文案，不抛异常', async () => {
+    callLLMMock.mockRejectedValue(new Error('模型请求超时（60000ms）'));
+
+    const result = await runAgent({ query: '测试', chatHistory: [], userProfile: null });
+
+    expect(result.content).toBe('模型暂时没有响应（超时或网络异常），请稍后重试。');
+    expect(result.toolsUsed).toEqual([]);
+    expect(result.iterations).toBe(1);
+  });
+});
