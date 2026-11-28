@@ -4,6 +4,21 @@ import { TOOL_DEFINITIONS, executeTool } from './tools.js';
 
 const MAX_ITERATIONS = 6;
 
+// stableStringify：递归按 key 排序后 JSON.stringify，保证 {a:1,b:2} 与 {b:2,a:1} 序列化结果相同，
+// 用于重复工具调用的指纹比较（纯函数，独立导出方便单测）。
+export function stableStringify(value) {
+  if (value === undefined) return 'null';
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  const keys = Object.keys(value).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(value[k])}`).join(',')}}`;
+}
+
+// 工具调用指纹：同名工具 + 相同参数（与 key 顺序无关）视为同一次调用
+export function toolCallFingerprint(name, args) {
+  return `${name}::${stableStringify(args || {})}`;
+}
+
 export async function runAgent({ query, chatHistory, userProfile, onStep, onToken, onToolCall, onToolResult }) {
   const systemPrompt = buildSystemPrompt(userProfile);
   const ragContext = buildContext(query);
@@ -20,6 +35,7 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
   ];
 
   const executedTools = [];
+  const fingerprintCounts = new Map();
   let iteration = 0;
 
   while (iteration < MAX_ITERATIONS) {
@@ -52,12 +68,38 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
           argError = `参数不是合法 JSON（${err.message}）`;
         }
 
+        // 重复调用检测：同一指纹（工具名 + 参数，与 key 顺序无关）累计计数，不同指纹互不影响。
+        // 第 1 次正常执行；第 2 次拦截并回填错误，把判断权交回模型；第 3 次直接降级中断循环。
+        // 参数解析失败时 toolArgs 恒为空对象，指纹必须改用原始参数串（__raw），
+        // 否则三种不同的非法参数会被当成同一次调用，第 3 次误触发中断。
+        const fingerprint = toolCallFingerprint(
+          toolName,
+          argError ? { __raw: tc.function.arguments } : toolArgs
+        );
+        const callCount = (fingerprintCounts.get(fingerprint) || 0) + 1;
+        fingerprintCounts.set(fingerprint, callCount);
+
+        if (callCount >= 3) {
+          // 同一指纹累计到第 3 次：结束循环，走降级返回，不再给模型继续空转的机会
+          return {
+            content: '检测到重复调用，已中断。请尝试换个说法重新提问。',
+            sources,
+            toolsUsed: executedTools.map((t) => t.name),
+            iterations: iteration,
+          };
+        }
+
         if (onToolCall) onToolCall({ name: toolName, args: toolArgs, iteration });
 
         let result;
         if (argError) {
           // 参数不合法时不要硬调：把问题回填给模型，让它自己改参数重来
           result = { error: `工具 ${toolName} 的参数不合法：${argError}。请修正参数后重新调用。` };
+        } else if (callCount === 2) {
+          // 第 2 次出现同一指纹：不再执行该工具，回填错误交还模型
+          result = {
+            error: `重复调用：工具 ${toolName} 与参数 ${stableStringify(toolArgs)} 上一轮已执行过。请改用其他工具，或基于已有信息直接回答。`,
+          };
         } else {
           try {
             result = await executeTool(toolName, toolArgs);

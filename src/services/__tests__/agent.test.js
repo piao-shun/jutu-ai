@@ -21,7 +21,7 @@ vi.mock('../tools.js', () => ({
   executeTool: executeToolMock,
 }));
 
-import { runAgent } from '../agent.js';
+import { runAgent, stableStringify, toolCallFingerprint } from '../agent.js';
 
 describe('runAgent 工具循环', () => {
   beforeEach(() => {
@@ -55,9 +55,12 @@ describe('runAgent 工具循环', () => {
   });
 
   it('达到最大迭代次数返回降级答案', async () => {
-    callLLMMock.mockResolvedValue({
-      content: '',
-      tool_calls: [{ id: 'tc1', function: { name: 'search_topics', arguments: '{}' } }],
+    callLLMMock.mockImplementation(async ({ messages }) => {
+      const round = messages.filter((m) => m.role === 'tool').length + 1;
+      return {
+        content: '',
+        tool_calls: [{ id: `tc${round}`, function: { name: 'search_topics', arguments: `{"page":${round}}` } }],
+      };
     });
     executeToolMock.mockResolvedValue({ result: 'data' });
 
@@ -164,5 +167,148 @@ describe('reflectOnAnswer 反思逻辑', () => {
 
     expect(result.reflection.quality).toBe('good');
     expect(result.reflection.hasToolData).toBe(true);
+  });
+});
+describe('重复工具调用检测', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('同名同参连续两轮：第 2 轮不执行工具，回填内容含"重复调用"', async () => {
+    callLLMMock
+      .mockResolvedValueOnce({
+        content: '',
+        tool_calls: [{ id: 'tc1', function: { name: 'search_topics', arguments: '{"query":"AI"}' } }],
+      })
+      .mockResolvedValueOnce({
+        content: '',
+        tool_calls: [{ id: 'tc2', function: { name: 'search_topics', arguments: '{"query":"AI"}' } }],
+      })
+      .mockResolvedValueOnce({ content: '基于已有信息回答', tool_calls: null });
+
+    executeToolMock.mockResolvedValue({ topics: [] });
+
+    const result = await runAgent({ query: '测试', chatHistory: [], userProfile: null });
+
+    expect(executeToolMock).toHaveBeenCalledTimes(1);
+    expect(result.content).toBe('基于已有信息回答');
+    const toolMessages = callLLMMock.mock.calls[2][0].messages.filter((m) => m.role === 'tool');
+    expect(toolMessages).toHaveLength(2);
+    expect(toolMessages[1].content).toContain('重复调用');
+    expect(JSON.parse(toolMessages[1].content).error).toContain('重复调用');
+  });
+
+  it('参数 key 顺序不同但内容相同：仍判定为重复（验证 stableStringify）', async () => {
+    callLLMMock
+      .mockResolvedValueOnce({
+        content: '',
+        tool_calls: [{ id: 'tc1', function: { name: 'search_topics', arguments: '{"query":"AI","major":"计算机"}' } }],
+      })
+      .mockResolvedValueOnce({
+        content: '',
+        tool_calls: [{ id: 'tc2', function: { name: 'search_topics', arguments: '{"major":"计算机","query":"AI"}' } }],
+      })
+      .mockResolvedValueOnce({ content: '直接回答', tool_calls: null });
+
+    executeToolMock.mockResolvedValue({ topics: [] });
+
+    const result = await runAgent({ query: '测试', chatHistory: [], userProfile: null });
+
+    expect(executeToolMock).toHaveBeenCalledTimes(1);
+    const toolMessages = callLLMMock.mock.calls[2][0].messages.filter((m) => m.role === 'tool');
+    expect(toolMessages[1].content).toContain('重复调用');
+  });
+
+  it('同一指纹累计 3 次：循环提前结束，返回内容含"检测到重复调用"', async () => {
+    const dupCall = () => ({
+      content: '',
+      tool_calls: [{ id: 'dup', function: { name: 'search_topics', arguments: '{"query":"x"}' } }],
+    });
+    callLLMMock
+      .mockResolvedValueOnce(dupCall())
+      .mockResolvedValueOnce(dupCall())
+      .mockResolvedValueOnce(dupCall())
+      .mockResolvedValue({ content: '不应该走到这里', tool_calls: null });
+
+    executeToolMock.mockResolvedValue({ topics: [] });
+
+    const result = await runAgent({ query: '测试', chatHistory: [], userProfile: null });
+
+    expect(result.content).toContain('检测到重复调用');
+    expect(result.iterations).toBe(3);
+    expect(executeToolMock).toHaveBeenCalledTimes(1);
+    expect(callLLMMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('反向：两轮调用不同工具均正常执行，不误杀', async () => {
+    callLLMMock
+      .mockResolvedValueOnce({
+        content: '',
+        tool_calls: [{ id: 'tc1', function: { name: 'search_topics', arguments: '{"query":"AI"}' } }],
+      })
+      .mockResolvedValueOnce({
+        content: '',
+        tool_calls: [{ id: 'tc2', function: { name: 'search_literature', arguments: '{"query":"AI"}' } }],
+      })
+      .mockResolvedValueOnce({ content: '两个工具都用上了', tool_calls: null });
+
+    executeToolMock.mockResolvedValue({ data: 1 });
+
+    const result = await runAgent({ query: '测试', chatHistory: [], userProfile: null });
+
+    expect(executeToolMock).toHaveBeenCalledTimes(2);
+    expect(result.toolsUsed).toEqual(['search_topics', 'search_literature']);
+    expect(result.content).toBe('两个工具都用上了');
+  });
+
+  it('同一工具连续三次不同非法参数：不触发重复中断，每次回填"参数不合法"', async () => {
+    const badArgs = ['{"page":', 'abc', '[1,2]'];
+    callLLMMock
+      .mockResolvedValueOnce({
+        content: '',
+        tool_calls: [{ id: 't1', function: { name: 'search_topics', arguments: badArgs[0] } }],
+      })
+      .mockResolvedValueOnce({
+        content: '',
+        tool_calls: [{ id: 't2', function: { name: 'search_topics', arguments: badArgs[1] } }],
+      })
+      .mockResolvedValueOnce({
+        content: '',
+        tool_calls: [{ id: 't3', function: { name: 'search_topics', arguments: badArgs[2] } }],
+      })
+      .mockResolvedValueOnce({ content: '最终回答', tool_calls: null });
+
+    executeToolMock.mockResolvedValue({ topics: [] });
+
+    const result = await runAgent({ query: '测试', chatHistory: [], userProfile: null });
+
+    expect(result.content).toBe('最终回答');
+    expect(result.content).not.toContain('检测到重复调用');
+    expect(executeToolMock).not.toHaveBeenCalled();
+
+    const toolMessages = callLLMMock.mock.calls[3][0].messages.filter((m) => m.role === 'tool');
+    expect(toolMessages).toHaveLength(3);
+    toolMessages.forEach((m) => expect(m.content).toContain('参数不合法'));
+  });
+});
+
+describe('stableStringify 与工具调用指纹', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('key 顺序不同、嵌套结构相同 → 指纹相同', () => {
+    expect(stableStringify({ a: 1, b: 2 })).toBe(stableStringify({ b: 2, a: 1 }));
+    expect(stableStringify({ a: 1, b: [1, { c: 2, d: 3 }] })).toBe(
+      stableStringify({ b: [1, { d: 3, c: 2 }], a: 1 })
+    );
+    expect(toolCallFingerprint('t', { a: 1, b: 2 })).toBe(toolCallFingerprint('t', { b: 2, a: 1 }));
+  });
+
+  it('参数不同或工具不同 → 指纹不同', () => {
+    expect(toolCallFingerprint('t', { a: 1 })).not.toBe(toolCallFingerprint('t', { a: 2 }));
+    expect(toolCallFingerprint('t1', { a: 1 })).not.toBe(toolCallFingerprint('t2', { a: 1 }));
+    expect(stableStringify(null)).toBe('null');
+    expect(stableStringify(undefined)).toBe('null');
   });
 });
