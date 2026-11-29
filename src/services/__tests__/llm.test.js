@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const { getConfigMock } = vi.hoisted(() => ({
+const { getConfigMock, getAccessTokenMock } = vi.hoisted(() => ({
   getConfigMock: vi.fn(),
+  getAccessTokenMock: vi.fn(),
 }));
 
 vi.mock('../../config/ai.js', () => ({
   getConfig: getConfigMock,
+  getAccessToken: getAccessTokenMock,
 }));
 
 import { callLLM, LLM_TIMEOUT_MS } from '../llm.js';
@@ -42,6 +44,7 @@ describe('callLLM 超时与重试', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     getConfigMock.mockReturnValue(TEST_CONFIG);
+    getAccessTokenMock.mockReturnValue('');
   });
 
   afterEach(() => {
@@ -76,7 +79,7 @@ describe('callLLM 超时与重试', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(callLLM({ messages: [{ role: 'user', content: 'hi' }] })).rejects.toThrow('API Key 无效，请检查配置');
+    await expect(callLLM({ messages: [{ role: 'user', content: 'hi' }] })).rejects.toThrow('服务端模型 Key 无效，请联系站点管理员');
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });

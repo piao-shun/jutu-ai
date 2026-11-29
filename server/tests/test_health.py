@@ -15,6 +15,8 @@ def client():
 
 def test_health_without_key(client, monkeypatch):
     monkeypatch.setattr(settings, "UPSTREAM_API_KEY", "")
+    monkeypatch.setattr(settings, "ACCESS_TOKEN", "")
+    monkeypatch.setattr(settings, "RATE_LIMIT_PER_MIN", 10)
     resp = client.get("/health")
     assert resp.status_code == 200
     data = resp.json()
@@ -22,12 +24,17 @@ def test_health_without_key(client, monkeypatch):
     assert data["upstream_configured"] is False
     assert data["model"] == settings.UPSTREAM_MODEL
     assert data["version"] == "0.1.0"
+    assert data["token_required"] is False
+    assert data["rate_limit_per_min"] == 10
 
 
 def test_health_with_key(client, monkeypatch):
     monkeypatch.setattr(settings, "UPSTREAM_API_KEY", "sk-test000000")
+    monkeypatch.setattr(settings, "ACCESS_TOKEN", "test123")
     resp = client.get("/health")
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "ok"
     assert data["upstream_configured"] is True
+    assert data["token_required"] is True
+    assert data["rate_limit_per_min"] == settings.RATE_LIMIT_PER_MIN

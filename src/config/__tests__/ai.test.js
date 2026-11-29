@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { getConfig, saveConfig, refreshServerStatus, hasApiKey } from '../ai.js';
+import { getConfig, saveConfig, refreshServerStatus, hasApiKey, getAccessToken, setAccessToken } from '../ai.js';
 
 // vitest 默认 node 环境没有 localStorage，用内存 Map 模拟
 function mockLocalStorage() {
@@ -54,5 +54,28 @@ describe('src/config/ai.js - 服务端模式（浏览器不持有 Key）', () =>
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down'); }));
     await refreshServerStatus();
     expect(hasApiKey()).toBe(false);
+  });
+});
+describe('访问令牌：浏览器只保存用户填的值', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', mockLocalStorage());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('setAccessToken 空字符串则清除 localStorage 中的令牌', () => {
+    setAccessToken('sk-access-token-1');
+    expect(getAccessToken()).toBe('sk-access-token-1');
+    setAccessToken('');
+    expect(getAccessToken()).toBe('');
+    expect(localStorage.getItem('jutu_access_token')).toBeNull();
+  });
+
+  it('getAccessToken 读取已保存的令牌，未保存时返回空串', () => {
+    expect(getAccessToken()).toBe('');
+    setAccessToken('test123');
+    expect(getAccessToken()).toBe('test123');
   });
 });

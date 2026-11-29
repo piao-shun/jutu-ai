@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { knowledgeBase, knowledgeCategories } from '../data/knowledge.js';
 import { runAgent } from '../services/agent.js';
 import { offlineAnswer } from '../services/offline.js';
-import { hasApiKey, getConfig, applyProvider, PROVIDERS } from '../config/ai.js';
+import { hasApiKey, getConfig, applyProvider, PROVIDERS, getAccessToken, setAccessToken } from '../config/ai.js';
 import { useUI } from '../context/UIContext.jsx';
 import { getFollowUpSuggestions } from '../utils/followUp.js';
 import { isSpeechSupported, startListening, stopListening } from '../utils/speech.js';
@@ -29,6 +29,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
   const [showSettings, setShowSettings] = useState(false);
 
   const [provider, setProvider] = useState(getConfig().provider || 'deepseek');
+  const [tokenInput, setTokenInput] = useState('');
   const [mode, setMode] = useState(hasApiKey() ? 'ai' : 'offline');
   const { confirm } = useUI();
   const [followUps, setFollowUps] = useState([]);
@@ -166,6 +167,16 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
     setProvider(id);
   };
 
+  const saveToken = () => {
+    setAccessToken(tokenInput.trim());
+    setTokenInput('');
+  };
+
+  const clearToken = () => {
+    setAccessToken('');
+    setTokenInput('');
+  };
+
   const quickQuestions = (category) => knowledgeBase.filter((k) => k.category === category).slice(0, 3);
   const clearHistory = async () => { const ok = await confirm('确定清空聊天记录？'); if (ok) setChatHistory([]); };
 
@@ -235,6 +246,23 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
             <p>✅ <b>智能问答模式</b>（默认）：基于本地知识库+RAG检索，开箱即用</p>
             <p>🚀 <b>AI增强模式</b>：由服务端代理调用{PROVIDERS[provider]?.label || '大模型'}，支持多轮工具调用与来源标注</p>
           </div>
+          <details className="text-sm">
+            <summary className="cursor-pointer text-xs text-gray-500 hover:text-gray-700">高级</summary>
+            <div className="mt-2 space-y-2">
+              <p className="text-xs text-gray-500">如果服务端开启了访问令牌，请在这里填写；浏览器只保存你填的值</p>
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  value={tokenInput}
+                  onChange={(e) => setTokenInput(e.target.value)}
+                  className="input flex-1"
+                  placeholder="访问令牌（服务端开启校验时必填）"
+                />
+                <button onClick={saveToken} className="px-3 py-1.5 text-xs text-white bg-jutu-500 rounded-lg hover:bg-jutu-600">保存</button>
+                <button onClick={clearToken} className="px-3 py-1.5 text-xs text-gray-600 bg-gray-50 rounded-lg border border-gray-200 hover:bg-gray-100">清除</button>
+              </div>
+            </div>
+          </details>
         </div>
 
       )}

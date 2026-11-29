@@ -7,7 +7,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 import settings
+import main
 from main import app
+
+
+@pytest.fixture(autouse=True)
+def reset_limiter():
+    """限流器是模块级单例：每个测试前清空，避免用例间计数互相污染。"""
+    main.limiter.reset()
+    yield
 
 
 def abortable_stream_handler(captured):

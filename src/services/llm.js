@@ -1,4 +1,4 @@
-import { getConfig } from '../config/ai.js';
+import { getConfig, getAccessToken } from '../config/ai.js';
 
 // 单次模型请求的超时上限（毫秒）。callLLM 的 timeoutMs 参数默认取此值，
 // 仅为测试方便提供覆盖入口，生产调用方无需传参。
@@ -34,7 +34,8 @@ export async function callLLM({ messages, tools, temperature, stream, onToken, o
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-
+          // 服务端开启访问令牌校验时，前端随请求头带上（值存在浏览器本地，只发给自家后端）
+          ...(getAccessToken() ? { 'X-Access-Token': getAccessToken() } : {}),
         },
         body: JSON.stringify(body),
         signal: controller.signal,
@@ -45,8 +46,26 @@ export async function callLLM({ messages, tools, temperature, stream, onToken, o
         let errJson;
         try { errJson = JSON.parse(errText); } catch { errJson = null; }
 
+        // 后端代理的结构化错误（{"error":{"code","message"}}）：转成人话并标记 expose，
+        // agent.js 的降级分支会放行 expose 错误直接到界面（令牌/限流不是服务故障，不能吞）
+        const errField = errJson && errJson.error;
+        const errCode = errField && typeof errField === 'object' ? errField.code : undefined;
+        const errMsg = errField && typeof errField === 'object' ? errField.message : undefined;
+        if (errCode === 'TOKEN_REQUIRED' || errCode === 'TOKEN_INVALID') {
+          const error = new Error('需要访问令牌，请在设置 → 高级中填写');
+          error.expose = true;
+          throw error;
+        }
+        if (errCode === 'RATE_LIMITED') {
+          // 限流：直接展示后端 message（含等待秒数），不自动重试（窗口没滑走，重试也是 429）
+          const error = new Error(errMsg || '请求太频繁，请稍后再试');
+          error.expose = true;
+          error.statusCode = response.status;
+          throw error;
+        }
+
         const friendlyErrors = {
-          401: 'API Key 无效，请检查配置',
+          401: '服务端模型 Key 无效，请联系站点管理员',
           402: 'API 余额不足，已自动切换到离线模式',
           429: '请求过于频繁，请稍后再试',
           500: 'AI 服务暂时不可用，已切换到离线模式',

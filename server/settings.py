@@ -25,6 +25,11 @@ ALLOWED_ORIGINS = [
 ]
 READ_TIMEOUT = float(_get("READ_TIMEOUT", "120"))
 
+# 限流与访问令牌（公开部署前的最后一道闸）
+RATE_LIMIT_PER_MIN = int(_get("RATE_LIMIT_PER_MIN", "10"))   # 单 IP 每分钟请求数
+RATE_LIMIT_PER_DAY = int(_get("RATE_LIMIT_PER_DAY", "80"))   # 单 IP 每天请求数
+ACCESS_TOKEN = os.getenv("ACCESS_TOKEN", "").strip()         # 为空表示不校验（本地开发用）
+
 
 def upstream_configured() -> bool:
     """/health 与代理接口共用：Key 是否已配置。"""

@@ -88,6 +88,8 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
         },
       });
     } catch (err) {
+      // 访问令牌与限流错误不是服务故障，不能降级吞掉——llm.js 标记 expose 的直接抛给界面展示人话
+      if (err.expose) throw err;
       // 模型请求重试耗尽（超时/网络异常/服务端故障）：返回降级结果，不把异常抛到界面
       return {
         content: '模型暂时没有响应（超时或网络异常），请稍后重试。',

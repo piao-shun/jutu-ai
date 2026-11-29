@@ -96,3 +96,18 @@ export async function refreshServerStatus() {
 export function hasApiKey() {
   return serverReady;
 }
+// 访问令牌（服务端开启令牌校验时填写）：浏览器只保存用户填的值，仅随请求头发给自家后端
+const ACCESS_TOKEN_KEY = 'jutu_access_token';
+
+export function getAccessToken() {
+  return localStorage.getItem(ACCESS_TOKEN_KEY) || '';
+}
+
+export function setAccessToken(token) {
+  // 空字符串则清除
+  if (token) {
+    localStorage.setItem(ACCESS_TOKEN_KEY, String(token));
+  } else {
+    localStorage.removeItem(ACCESS_TOKEN_KEY);
+  }
+}

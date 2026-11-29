@@ -3,6 +3,7 @@
 职责：前端 → 本服务（注入 Key）→ 上游模型 API。
 硬要求：健康检查不打真实上游请求（免费）；完整 API Key 永远不进日志或响应。
 """
+import hmac
 import logging
 from contextlib import asynccontextmanager
 
@@ -13,10 +14,30 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.background import BackgroundTask
 
 import settings
+from limiter import SlidingWindowLimiter
 
 VERSION = "0.1.0"
 
 logger = logging.getLogger("backend-proxy")
+
+# 内存态限流器：进程重启清零；多 worker 不共享（当前单实例部署够用）
+limiter = SlidingWindowLimiter(settings.RATE_LIMIT_PER_MIN, settings.RATE_LIMIT_PER_DAY)
+
+
+def client_ip(request: Request) -> str:
+    """取客户端真实 IP：有 X-Forwarded-For 取第一个逗号前的值，否则直连地址。
+
+    Render/Railway 等平台都在反向代理后面，不取 XFF 会把所有人当成同一个 IP。
+    """
+    xff = request.headers.get("x-forwarded-for")
+    if xff:
+        # 取最后一段：那是最近的、可信的那层代理刚刚追加的值。
+        # 取第一段是错的——客户端可以自己带一个 X-Forwarded-For，代理通常往后追加，
+        # 于是第一段就成了攻击者随手写的任意 IP，限流被完全绕过。
+        parts = [p.strip() for p in xff.split(",") if p.strip()]
+        if parts:
+            return parts[-1]
+    return request.client.host if request.client else "unknown"
 
 
 @asynccontextmanager
@@ -52,11 +73,37 @@ async def health():
         "upstream_configured": settings.upstream_configured(),
         "model": settings.UPSTREAM_MODEL,
         "version": VERSION,
+        "token_required": bool(settings.ACCESS_TOKEN),
+        "rate_limit_per_min": settings.RATE_LIMIT_PER_MIN,
     }
 
 
 @app.post("/v1/chat/completions")
 async def chat_completions(request: Request):
+    # ① 访问令牌：settings.ACCESS_TOKEN 为空表示不校验（本地开发用）
+    if settings.ACCESS_TOKEN:
+        provided = request.headers.get("x-access-token", "")
+        if not provided:
+            return JSONResponse(
+                status_code=401,
+                content={"error": {"code": "TOKEN_REQUIRED", "message": "该服务需要访问令牌，请在设置中填写"}},
+            )
+        # 恒定时间比较防时序侧信道；两边都 encode("utf-8")
+        if not hmac.compare_digest(provided.encode("utf-8"), settings.ACCESS_TOKEN.encode("utf-8")):
+            return JSONResponse(
+                status_code=401,
+                content={"error": {"code": "TOKEN_INVALID", "message": "访问令牌不正确"}},
+            )
+
+    # ② 限流：双窗口（分钟滑动 + 天计数），被拒请求不计入配额
+    allowed, retry_after = limiter.hit(client_ip(request))
+    if not allowed:
+        return JSONResponse(
+            status_code=429,
+            headers={"Retry-After": str(retry_after)},
+            content={"error": {"code": "RATE_LIMITED", "message": f"请求太频繁，请 {retry_after} 秒后再试"}},
+        )
+
     if not settings.upstream_configured():
         return JSONResponse(status_code=503, content={"error": "服务端未配置模型 Key"})
 
