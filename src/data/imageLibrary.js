@@ -1,8 +1,4 @@
-function getUnsplashKey() {
-  return (typeof localStorage !== 'undefined' && localStorage.getItem('unsplash_key')) || '';
-}
-
-const categoryLabels = {
+﻿const categoryLabels = {
   technology: '科技创新',
   ai: '人工智能',
   education: '教育学习',
@@ -77,42 +73,8 @@ function fallbackImages(query, count) {
   return images;
 }
 
+// 图片检索只用本地图库：浏览器不持有、不发送任何第三方 Key。
+// 若将来需要在线图库，必须由本项目后端（server/）代理，前端只认自己的域名。
 export async function searchImages(query, count = 6) {
-  const UNSPLASH_ACCESS_KEY = getUnsplashKey();
-  if (!UNSPLASH_ACCESS_KEY) {
-    return fallbackImages(query, count);
-  }
-
-  try {
-    const q = encodeURIComponent(query);
-    const res = await fetch(
-      `https://api.unsplash.com/search/photos?query=${q}&per_page=${count}&orientation=landscape`,
-      { headers: { Authorization: `Client-ID ${UNSPLASH_ACCESS_KEY}` } }
-    );
-    if (!res.ok) throw new Error(`API ${res.status}`);
-    const data = await res.json();
-    if (!data.results || data.results.length === 0) {
-      return fallbackImages(query, count);
-    }
-    return data.results.map((photo, i) => ({
-      id: `img-${i}`,
-      url: photo.urls.regular,
-      thumbnail: photo.urls.small,
-      source: 'Unsplash',
-      keyword: query,
-      photographer: photo.user?.name,
-    }));
-  } catch (e) {
-    return fallbackImages(query, count);
-  }
-}
-
-export function hasUnsplashKey() {
-  return !!getUnsplashKey();
-}
-
-export function setUnsplashKey(key) {
-  if (typeof localStorage !== 'undefined') {
-    localStorage.setItem('unsplash_key', key);
-  }
+  return fallbackImages(query, count);
 }
