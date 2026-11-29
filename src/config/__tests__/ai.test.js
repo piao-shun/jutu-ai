@@ -1,0 +1,58 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { getConfig, saveConfig, refreshServerStatus, hasApiKey } from '../ai.js';
+
+// vitest 默认 node 环境没有 localStorage，用内存 Map 模拟
+function mockLocalStorage() {
+  const store = new Map();
+  return {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+}
+
+describe('src/config/ai.js - 服务端模式（浏览器不持有 Key）', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', mockLocalStorage());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('saveConfig 传入 apiKey 时不会写进 localStorage', () => {
+    saveConfig({ model: 'deepseek-chat', apiKey: 'sk-should-not-persist' });
+
+    const raw = JSON.parse(localStorage.getItem('jutu_ai_config'));
+    expect(raw.apiKey).toBeUndefined();
+    expect(raw.model).toBe('deepseek-chat');
+  });
+
+  it('getConfig 读到遗留 apiKey 时会删除它并重写 localStorage（迁移老用户）', () => {
+    localStorage.setItem(
+      'jutu_ai_config',
+      JSON.stringify({ model: 'old-model', apiKey: 'sk-legacy-plaintext' })
+    );
+
+    const config = getConfig();
+
+    expect(config.apiKey).toBeUndefined();
+    const raw = JSON.parse(localStorage.getItem('jutu_ai_config'));
+    expect(raw.apiKey).toBeUndefined();
+    expect(raw.model).toBe('old-model');
+  });
+
+  it('refreshServerStatus 联动 hasApiKey：已配置 → true，未配置/不可达 → false', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({ upstream_configured: true }) })));
+    await refreshServerStatus();
+    expect(hasApiKey()).toBe(true);
+
+    vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({ upstream_configured: false }) })));
+    await refreshServerStatus();
+    expect(hasApiKey()).toBe(false);
+
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down'); }));
+    await refreshServerStatus();
+    expect(hasApiKey()).toBe(false);
+  });
+});

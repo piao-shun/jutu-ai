@@ -9,10 +9,8 @@ export const LLM_TIMEOUT_MS = 60000;
 const RETRYABLE_STATUS = [429, 500, 502, 503, 504];
 
 export async function callLLM({ messages, tools, temperature, stream, onToken, onUsage, timeoutMs = LLM_TIMEOUT_MS }) {
+  // 服务端模式：Key 由后端注入，前端不再持有/检查 apiKey
   const config = getConfig();
-  if (!config.apiKey) {
-    throw new Error('NO_API_KEY');
-  }
 
   const body = {
     model: config.model,
@@ -36,7 +34,7 @@ export async function callLLM({ messages, tools, temperature, stream, onToken, o
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${config.apiKey}`,
+
         },
         body: JSON.stringify(body),
         signal: controller.signal,

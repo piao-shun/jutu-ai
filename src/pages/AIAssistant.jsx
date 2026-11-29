@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { knowledgeBase, knowledgeCategories } from '../data/knowledge.js';
 import { runAgent } from '../services/agent.js';
 import { offlineAnswer } from '../services/offline.js';
-import { hasApiKey, getConfig, saveConfig, applyProvider, PROVIDERS } from '../config/ai.js';
+import { hasApiKey, getConfig, applyProvider, PROVIDERS } from '../config/ai.js';
 import { useUI } from '../context/UIContext.jsx';
 import { getFollowUpSuggestions } from '../utils/followUp.js';
 import { isSpeechSupported, startListening, stopListening } from '../utils/speech.js';
@@ -27,7 +27,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
   const [toolCalls, setToolCalls] = useState([]);
   const [currentPhase, setCurrentPhase] = useState('');
   const [showSettings, setShowSettings] = useState(false);
-  const [apiKeyInput, setApiKeyInput] = useState('');
+
   const [provider, setProvider] = useState(getConfig().provider || 'deepseek');
   const [mode, setMode] = useState(hasApiKey() ? 'ai' : 'offline');
   const { confirm } = useUI();
@@ -120,7 +120,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
       setChatHistory((prev) => [...prev, aiMsg]);
       setFollowUps(getFollowUpSuggestions(msg));
     } catch (e) {
-      if (e.shouldFallback || e.message === 'NO_API_KEY') {
+      if (e.shouldFallback) {
         setToolCalls([]);
         setCurrentPhase('');
         setStreamingText('');
@@ -160,19 +160,6 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
     }
   };
 
-  const saveApiKey = () => {
-    const trimmed = apiKeyInput.trim();
-    if (!trimmed) { showToast('请输入 API Key', 'error'); return; }
-    saveConfig({ apiKey: trimmed });
-    setApiKeyInput('');
-    setShowSettings(false);
-    setMode('ai');
-  };
-
-  const removeApiKey = () => {
-    saveConfig({ apiKey: '' });
-    setMode('offline');
-  };
 
   const switchProvider = (id) => {
     applyProvider(id);
@@ -209,7 +196,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
             <p className="text-xs text-gray-500">
               {mode === 'ai' && hasApiKey()
                 ? '✅ AI增强模式 · 大模型 + RAG + 工具调用'
-                : '✅ 智能问答模式 · 本地知识库 + RAG检索（无需API Key）'}
+                : '✅ 智能问答模式 · 本地知识库 + RAG检索'}
             </p>
           </div>
           <div className="flex gap-2">
@@ -224,8 +211,13 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
       {showSettings && (
         <div className="bg-white rounded-xl shadow-soft border border-jutu-100/50 p-4 space-y-3">
           <h3 className="text-sm font-semibold text-dark-700">AI 模式设置</h3>
+          {hasApiKey() ? (
+            <p className="text-xs text-green-600">✅ 已连接到服务端模型（Key 保存在服务端）</p>
+          ) : (
+            <p className="text-xs text-amber-600">⚠️ 服务端未配置模型 Key（请联系管理员 / 使用智能问答模式）</p>
+          )}
           <div className="mb-3">
-            <label className="text-sm font-medium text-dark-700 mb-1 block">模型端点</label>
+            <label className="text-sm font-medium text-dark-700 mb-1 block">切换模型</label>
             <select
               value={provider}
               onChange={(e) => switchProvider(e.target.value)}
@@ -236,34 +228,13 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
               ))}
             </select>
             <p className="text-xs text-gray-400 mt-1">
-              当前：{PROVIDERS[provider].keyHint}
+              当前模型：{PROVIDERS[provider].model}
             </p>
           </div>
           <div className="bg-jutu-50 rounded-lg p-3 text-xs text-jutu-700 space-y-1">
-            <p>✅ <b>智能问答模式</b>（默认）：无需API Key，基于本地知识库+RAG检索，开箱即用</p>
-            <p>🚀 <b>AI增强模式</b>（可选）：接入{PROVIDERS[provider]?.label || '大模型'}，支持多轮工具调用与来源标注</p>
+            <p>✅ <b>智能问答模式</b>（默认）：基于本地知识库+RAG检索，开箱即用</p>
+            <p>🚀 <b>AI增强模式</b>：由服务端代理调用{PROVIDERS[provider]?.label || '大模型'}，支持多轮工具调用与来源标注</p>
           </div>
-          {hasApiKey() ? (
-            <div className="space-y-2">
-              <p className="text-xs text-green-600">✅ 已配置 {PROVIDERS[provider]?.label || '模型'} API Key（{getConfig().apiKey.slice(0, 8)}...），当前为AI增强模式</p>
-              <button onClick={removeApiKey} className="px-4 py-1.5 text-sm text-red-600 bg-red-50 rounded-lg border border-red-200 hover:bg-red-100">移除 API Key（切换到智能问答模式）</button>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <p className="text-xs text-gray-500">输入 {PROVIDERS[provider]?.label || '模型'} API Key 启用 AI 增强模式（可选）：</p>
-              <input
-                type="password"
-                value={apiKeyInput}
-                onChange={(e) => setApiKeyInput(e.target.value)}
-                className="input"
-                placeholder="sk-...（留空则使用智能问答模式）"
-              />
-              <div className="flex gap-2">
-                <button onClick={saveApiKey} className="px-4 py-1.5 text-sm text-white bg-jutu-500 rounded-lg hover:bg-jutu-600">保存并启用AI增强</button>
-                <a href={PROVIDERS[provider]?.keyUrl || '#'} target="_blank" rel="noopener" className="px-4 py-1.5 text-sm text-jutu-600 bg-jutu-50 rounded-lg border border-jutu-200 hover:bg-jutu-100">获取 API Key →</a>
-              </div>
-            </div>
-          )}
         </div>
 
       )}
@@ -314,7 +285,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
               <p>向炬途智能体提问任何科创问题！</p>
               <p className="text-xs mt-2">选题规划 · 申报书撰写 · 文献检索 · 查重分析 · 答辩准备...</p>
               <p className="text-xs mt-2 text-jutu-500">
-                {mode === 'ai' && hasApiKey() ? '当前：AI增强模式' : '当前：智能问答模式（无需API Key）'}
+                {mode === 'ai' && hasApiKey() ? '当前：AI增强模式' : '当前：智能问答模式'}
               </p>
             </div>
           )}

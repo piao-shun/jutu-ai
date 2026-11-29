@@ -294,9 +294,7 @@ export async function quickAsk(query, userProfile) {
 
     return response.content || '';
   } catch (e) {
-    if (e.message === 'NO_API_KEY') {
-      return '⚠️ 请先在设置中配置 DeepSeek API Key。点击侧栏设置按钮进行配置。';
-    }
+    // 服务端模式下前端不再持有 Key，llm.js 也不会抛 NO_API_KEY，故此处无特判。
     return `抱歉，出了点问题：${e.message}`;
   }
 }
