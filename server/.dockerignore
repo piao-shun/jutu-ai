@@ -1,0 +1,10 @@
+# 构建上下文要尽量小：.venv 有几百 MB，带进去会让构建超时或失败
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+.env
+.env.*
+!.env.example
