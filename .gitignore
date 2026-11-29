@@ -40,3 +40,9 @@ scripts/*.json
 # CodeArts 工具产物
 .codeartsdoer/
 .security/
+# FastAPI 轻后端：本地密钥与 Python 运行产物
+server/.env
+server/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
