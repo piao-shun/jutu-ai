@@ -2,7 +2,9 @@ import { useState, useMemo } from 'react';
 import Card from '../components/Card.jsx';
 import Modal from '../components/Modal.jsx';
 import ProgressBar from '../components/ProgressBar.jsx';
-import EChart from '../components/EChart.jsx';
+import LineChart from '../components/charts/LineChart.jsx';
+import BarChart from '../components/charts/BarChart.jsx';
+import PieChart from '../components/charts/PieChart.jsx';
 import { useUI } from '../context/UIContext.jsx';
 import { generateId } from '../utils/text.js';
 import { formatDate, getDateRange } from '../utils/date.js';
@@ -232,21 +234,21 @@ export default function WeeklyReport({ reports, setReports }) {
           <p className="text-center text-gray-400 py-8">还没有周报数据</p>
         ) : (
           <div className="space-y-4">
-            <EChart option={{
+            <LineChart option={{
               title: { text: '各周任务完成率', left: 'center', textStyle: { fontSize: 14 } },
               tooltip: { trigger: 'axis' },
               xAxis: { type: 'category', data: stats.weeklyCompletion.map(w => `第${w.week}周`) },
               yAxis: { type: 'value', max: 100, axisLabel: { formatter: '{value}%' } },
               series: [{ data: stats.weeklyCompletion.map(w => w.completion), type: 'line', smooth: true, areaStyle: { color: 'rgba(249,115,22,0.15)' }, lineStyle: { color: '#F97316', width: 3 }, itemStyle: { color: '#EA580C' } }],
             }} />
-            <EChart option={{
+            <BarChart option={{
               title: { text: '问题解决率趋势', left: 'center', textStyle: { fontSize: 14 } },
               tooltip: { trigger: 'axis' },
               xAxis: { type: 'category', data: stats.problemSolveRate.map(w => `第${w.week}周`) },
               yAxis: { type: 'value', max: 100, axisLabel: { formatter: '{value}%' } },
               series: [{ data: stats.problemSolveRate.map(w => w.rate), type: 'bar', itemStyle: { color: '#FB923C', borderRadius: [6, 6, 0, 0] } }],
             }} />
-            <EChart option={{
+            <PieChart option={{
               title: { text: '项目整体进度', left: 'center', textStyle: { fontSize: 14 } },
               series: [{
                 type: 'pie', radius: ['50%', '70%'], center: ['50%', '55%'],

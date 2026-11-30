@@ -23,7 +23,7 @@ export default function Profile({ profile, setProfile, stats }) {
   const dataStats = [
     { label: '收藏选题', value: stats.favoriteTopics, icon: '⭐', color: 'from-jutu-400 to-jutu-600' },
     { label: '申报书', value: stats.proposals, icon: '📄', color: 'from-amber-400 to-orange-600' },
-    { label: '文献收藏', value: stats.favoriteLiteratures, icon: '📚', color: 'from-orange-400 to-red-500' },
+
     { label: '周报', value: stats.weeklyReports, icon: '📈', color: 'from-yellow-400 to-jutu-500' },
   ];
 

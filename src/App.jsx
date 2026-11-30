@@ -45,7 +45,6 @@ export default function App() {
   const [favoriteTopics, setFavoriteTopics, , errFavTopics] = useLocalStorage('jutu_favorite_topics', []);
   const [proposals, setProposals, , errProposals] = useLocalStorage('jutu_proposals', []);
   const [proposalDrafts, setProposalDrafts, , errDrafts] = useLocalStorage('jutu_proposal_drafts', null);
-  const [favoriteLiteratures, setFavoriteLiteratures, , errFavLit] = useLocalStorage('jutu_favorite_literatures', []);
   const [weeklyReports, setWeeklyReports, , errWeekly] = useLocalStorage('jutu_weekly_reports', []);
   const [chatHistory, setChatHistoryRaw, , errChat] = useLocalStorage('jutu_chat_history', []);
   const [userProfile, setUserProfile, , errProfile] = useLocalStorage('jutu_user_profile', {
@@ -53,7 +52,8 @@ export default function App() {
     interests: [], experiences: [],
   });
 
-  const hasStorageError = [errFavTopics, errProposals, errDrafts, errFavLit, errWeekly, errChat, errProfile].some(Boolean);
+  // P3：文献收藏功能已随内置文献库下线（文献改在线检索），favoriteLiteratures 状态与存储键一并移除
+  const hasStorageError = [errFavTopics, errProposals, errDrafts, errWeekly, errChat, errProfile].some(Boolean);
 
   const setChatHistory = (updater) => {
     setChatHistoryRaw((prev) => {
@@ -112,16 +112,11 @@ export default function App() {
   const stats = {
     favoriteTopics: favoriteTopics.length,
     proposals: proposals.length,
-    favoriteLiteratures: favoriteLiteratures.length,
     weeklyReports: weeklyReports.length,
   };
 
   const toggleFavoriteTopic = (id) => {
     setFavoriteTopics(favoriteTopics.includes(id) ? favoriteTopics.filter((x) => x !== id) : [...favoriteTopics, id]);
-  };
-
-  const toggleFavoriteLiterature = (id) => {
-    setFavoriteLiteratures(favoriteLiteratures.includes(id) ? favoriteLiteratures.filter((x) => x !== id) : [...favoriteLiteratures, id]);
   };
 
   const handleGenerateProposal = (topic) => {

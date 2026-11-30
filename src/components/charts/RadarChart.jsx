@@ -1,29 +1,14 @@
 import { useRef, useEffect } from 'react';
-// P0-2 按需引入：只注册项目实际用到的图表（radar/bar/line/pie）与组件，
-// 相比 import * as echarts 可减少数百 KB 的首屏体积
+// P3：雷达图独立组件，只注册雷达图需要的模块（互相不共享注册，按页面只加载需要的图表）。
+// RadarComponent 是 radar 坐标系组件（规格清单遗漏的必要项，缺它雷达图不渲染）。
 import { use, init } from 'echarts/core';
+import { RadarChart as EChartsRadarChart } from 'echarts/charts';
+import { RadarComponent, TooltipComponent, LegendComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
-import { RadarChart, BarChart, LineChart, PieChart } from 'echarts/charts';
-import {
-  GridComponent,
-  TooltipComponent,
-  LegendComponent,
-  TitleComponent,
-} from 'echarts/components';
 
-use([
-  CanvasRenderer,
-  RadarChart,
-  BarChart,
-  LineChart,
-  PieChart,
-  GridComponent,
-  TooltipComponent,
-  LegendComponent,
-  TitleComponent,
-]);
+use([EChartsRadarChart, RadarComponent, TooltipComponent, LegendComponent, CanvasRenderer]);
 
-export default function EChart({ option, style = { height: '300px' }, className = '' }) {
+export default function RadarChartView({ option, style = { height: '300px' }, className = '' }) {
   const ref = useRef(null);
   const chartRef = useRef(null);
 

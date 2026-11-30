@@ -7,11 +7,12 @@ import { useLocalStorage } from '../hooks/useLocalStorage.js';
 import { generateBPField } from '../services/aiGenerate.js';
 import { exportToWord } from '../utils/exportProposal.js';
 import { bpToMarkdown } from '../utils/exportMarkdown.js';
+import RadarChart from '../components/charts/RadarChart.jsx';
 import { generateId } from '../utils/text.js';
 import { EMPTY_BP, BP_STEPS, bpRubricDimensions, templateGenerateBP, calculateBPScore } from '../data/bpTemplates.js';
 import { reviewBP, formatBPForPreview } from '../services/bpReview.js';
 import ReviewChecklist from '../components/ReviewChecklist.jsx';
-import EChart from '../components/EChart.jsx';
+
 
 export default function BusinessPlan() {
   const [data, setData] = useState(EMPTY_BP);
@@ -396,7 +397,7 @@ function BPScoreChart({ scores, total }) {
         <h3 className={`text-3xl font-bold ${level.color}`}>{total}</h3>
         <p className="text-sm text-gray-500">{level.label}</p>
       </div>
-      <EChart option={radarOption} height={300} />
+      <RadarChart option={radarOption} height={300} />
       <div className="space-y-2">
         {bpRubricDimensions.map((d) => (
           <div key={d.key} className="flex items-center justify-between p-2 bg-gray-50 rounded">

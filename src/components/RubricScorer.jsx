@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import EChart from './EChart.jsx';
+import RadarChart from './charts/RadarChart.jsx';
 import { rubricDimensions, calculateTotalScore, getScoreLevel, getImprovementSuggestions } from '../data/rubrics.js';
 
 export default function RubricScorer({ data, onClose }) {
@@ -91,7 +91,7 @@ export default function RubricScorer({ data, onClose }) {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="bg-white rounded-xl border border-gray-200 p-4">
-          <EChart option={radarOption} style={{ height: '280px' }} />
+          <RadarChart option={radarOption} style={{ height: '280px' }} />
         </div>
 
         <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-col justify-center items-center">

@@ -6,6 +6,14 @@
 
 ![对话与工具调用](screenshots/ai_new.png)
 
+<!-- P3 收尾与展示：以下三张截图由 lead 提供，文件就位后自动显示 -->
+
+![首屏](docs/images/01-overview.png)
+
+![文献检索](docs/images/02-literature.png)
+
+![备份导入](docs/images/03-backup.png)
+
 ---
 
 ## 它是什么
@@ -30,6 +38,17 @@
 
 ---
 
+## 近期变化（简而精改造）
+
+- **文献**：从内置 335 条示例库改为 **OpenAlex / Crossref 在线检索**（2.4 亿+ 真实论文，含 DOI 与被引次数）。
+- **政策**：不再内置任何政策条文，改为输入关键词**一键跳转官方网站核对**（Bing site:gov.cn）。
+- **数据备份**：一键导出 / 导入 JSON（含商业计划书），换设备不丢数据；清空需手输确认词。
+- **Markdown 导出**：申报书、商业计划书、周报均可一键导出为 .md（带 BOM，Word 打开中文不乱码）。
+- **图片检索**：已移除（SVG 占位图对正式申报无价值）。
+- **首屏体积**：代码分割 + echarts 按图表类型拆分，首屏 gzip 从 583 kB 降到 81 kB。
+
+---
+
 ## 三个值得看的地方
 
 ### 1. 手写 Agent Loop，而不是用一个框架
@@ -40,16 +59,14 @@
 - 每条 `role: "tool"` 消息的 `tool_call_id` 与上一轮 assistant 的 `tool_calls` 严格对应
 - 中间状态通过 `onStep / onToolCall / onToolResult` 回调暴露给界面，用户能看见"它正在查什么"
 
-### 2. 9 个工具，单一注册表
+### 2. 6 个工具，单一注册表
 
 | 工具 | 做什么 |
 |---|---|
 | `search_topics` | 从 229 条课题库里检索方向 |
-| `search_literature` | 335 条文献检索（含 DOI 校验） |
+| `search_literature` | 在线检索真实文献（OpenAlex / Crossref，2.4 亿+ 论文，含 DOI 与被引次数） |
 | `get_competitions` | 竞赛信息与时间节点 |
-
 | `get_majors_and_fields` | 专业与学科方向映射 |
-| `analyze_novelty` | TF-IDF 查重，判断选题是否撞车 |
 | `generate_proposal_outline` | 按模板拼申报书骨架 |
 | `review_proposal` | 7 项规则核验（不是让模型自己打分） |
 
@@ -95,25 +112,24 @@ React 18 · Vite 5 · Tailwind · ECharts · Vitest
 
 ```bash
 npm install
-npm run dev      # 开发
-npm test         # 229 用例
+npm run dev      # 开发（需同时启动 server/：cd server && .venv\Scripts\python -m uvicorn main:app --port 8000）
+npm test         # 199 用例
 npm run build    # 产物在 dist/
 ```
 
-首次使用在设置里填自己的 API Key（前端直连模型，Key 只存在本机浏览器）。
+模型 Key 由服务端持有（server/.env 配置），前端不再接触任何 Key。
 
 ---
 
 ## 已知限制（诚实清单）
 
-1. ~~API Key 存在浏览器 localStorage~~ **已解决**：模型 Key 已挪到服务端（FastAPI 代理），前端不再持有 Key，localStorage 永不落 apiKey。
-2. **没有 Planner** —— 需要"模型自己拆子任务"的场景做不到，8 步是固定流程。
-3. ~~单包 583 KB（gzip）~~ **已解决**：代码分割后首屏 gzip 80.83 kB（文献在线化后），echarts/react 独立 chunk。
-4. **国内访问依赖第三方静态托管** —— surge.sh 在国内不稳定。
-5. **移动端安装包（APK）已遗失** —— 当前只有 Web/PWA 可用。
-6. **查重功能已下线** —— 原实现基于内置 335 条文献库，数据来源不可靠。后续如需查重，应接入专业查重服务，不做本地近似比对。
+1. **查重功能已下线** —— 原实现基于内置 335 条文献库，数据不可靠；如需查重请使用专业查重服务。
+2. **周报与团队协作为早期版本** —— 后续将重构为"进度记录 + 角色分工建议"。
+3. **手机端安装（PWA）依赖 Chrome 与 Google 服务** —— 国产浏览器可能不提供"添加到主屏幕"。
+4. **对话与生成内容由大模型产生，可能存在错误** —— 请自行核对。
 
 ## 数据说明
 
-题库 229 条、知识问答 57 条、竞赛 12 条、商业计划书参考 28 条，为结构化整理的**离线知识库**，随代码一起发布。
-文献检索已改为在线（OpenAlex / Crossref），不再内置文献数据——**数据不完整比没有更危险**。
+- **文献数据**：实时来自 OpenAlex / Crossref，不落库、不内置。
+- **用户数据**：仅保存在浏览器 localStorage，不上传服务器。
+- **模型 API Key**：保存在服务端环境变量（server/.env），前端不接触。

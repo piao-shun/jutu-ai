@@ -30,7 +30,7 @@ export default function Dashboard({ onNavigate, stats }) {
   const footprint = [
     { label: '收藏选题', value: stats.favoriteTopics, icon: '⭐', color: 'text-jutu-500' },
     { label: '申报书', value: stats.proposals, icon: '📄', color: 'text-amber-500' },
-    { label: '文献收藏', value: stats.favoriteLiteratures, icon: '📚', color: 'text-orange-500' },
+
     { label: '周报', value: stats.weeklyReports, icon: '📈', color: 'text-red-500' },
   ];
 
