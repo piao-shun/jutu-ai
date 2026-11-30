@@ -22,6 +22,20 @@ export function useLocalStorage(key, initialValue) {
     }
   }, [key, value]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onStorage = (e) => {
+      if (e.key !== key) return;
+      try {
+        setValue(e.newValue ? JSON.parse(e.newValue) : initialValue);
+      } catch {
+        // 其他标签页写入的 JSON 损坏时忽略，保留本地值
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [key, initialValue]);
+
   const reset = useCallback(() => setValue(initialValue), [initialValue]);
 
   return [value, setValue, reset, storageError];

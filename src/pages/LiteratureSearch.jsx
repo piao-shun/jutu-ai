@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Card from '../components/Card.jsx';
 import { searchAcademic } from '../services/academicApi.js';
 import { useUI } from '../context/UIContext.jsx';
@@ -11,16 +11,21 @@ export default function LiteratureSearch() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const { showToast } = useUI();
+  const reqIdRef = useRef(0);
+
+  useEffect(() => () => { reqIdRef.current += 1; }, []);
 
   const runSearch = async () => {
     if (!kw.trim()) {
       showToast('请输入检索关键词', 'error');
       return;
     }
+    const myId = ++reqIdRef.current;
     setLoading(true);
     setErrorMsg('');
     setResults(null);
     const res = await searchAcademic(kw.trim());
+    if (myId !== reqIdRef.current) return;
     setLoading(false);
     if (res.error) {
       setErrorMsg(res.error);

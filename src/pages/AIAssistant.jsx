@@ -71,6 +71,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
   };
 
   const sendMessage = async (text) => {
+    if (thinking) return;
     const msg = text || input.trim();
     if (!msg) return;
 
@@ -271,14 +272,16 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
       )}
 
       <div className="bg-white rounded-xl shadow-soft border border-jutu-100/50 p-4">
-        <h3 className="text-sm font-semibold text-dark-700 mb-3">快捷问题</h3>
+        <h3 className="text-sm font-semibold text-dark-700 mb-3">
+          快捷问题{thinking && <span className="ml-2 text-xs font-normal text-jutu-500">⏳ 生成中，暂不可点</span>}
+        </h3>
         <div className="space-y-3">
           {knowledgeCategories.map((cat) => (
             <div key={cat.key}>
               <p className="text-xs text-gray-500 mb-1.5">{cat.icon} {cat.label}</p>
               <div className="flex flex-wrap gap-2">
                 {quickQuestions(cat.key).map((q) => (
-                  <button key={q.id} onClick={() => sendMessage(q.question)} className="px-2.5 py-1 text-xs bg-jutu-50 text-jutu-700 rounded-lg border border-jutu-100 hover:bg-jutu-100 hover:border-jutu-200 transition-all">
+                  <button key={q.id} onClick={() => sendMessage(q.question)} disabled={thinking} className="px-2.5 py-1 text-xs bg-jutu-50 text-jutu-700 rounded-lg border border-jutu-100 hover:bg-jutu-100 hover:border-jutu-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed">
                     {q.question}
                   </button>
                 ))}
