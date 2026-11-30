@@ -14,6 +14,7 @@ import { executeTool } from '../services/tools.js';
 import { generateField, parseSpecificGoals } from '../services/aiGenerate.js';
 import { runFullReview } from '../services/proposalReview.js';
 import ReviewChecklist from '../components/ReviewChecklist.jsx';
+import RubricScorer from '../components/RubricScorer.jsx';
 
 const STEPS = ['基本信息', '项目背景', '研究目标', '创新点', '研究方案', '预期成果', '进度安排', '团队信息'];
 
