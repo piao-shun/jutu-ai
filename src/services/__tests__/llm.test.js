@@ -124,3 +124,112 @@ describe('callLLM 超时与重试', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
+// ===== B1 流式中途失败处理（fix/stream-retry） =====
+
+// mock SSE reader：按 chunks 顺序返回字节，errorAt 指定第几块后抛错；
+// cancel 是 vi.fn（供"无连接泄漏"断言），read/cancel 与真实 reader 同形
+function mockSseReader(chunks, errorAt = -1) {
+  let i = 0;
+  let closed = false;
+  const cancelSpy = vi.fn(async () => {
+    closed = true;
+  });
+  return {
+    reader: {
+      read: async () => {
+        if (closed) return { done: true, value: undefined };
+        if (i < chunks.length) {
+          const v = chunks[i];
+          i += 1;
+          return { done: false, value: new TextEncoder().encode(v) };
+        }
+        if (errorAt === i) {
+          throw new Error('stream broken');
+        }
+        return { done: true, value: undefined };
+      },
+      cancel: cancelSpy,
+    },
+    cancelSpy,
+  };
+}
+
+function sseResponse(chunks, errorAt = -1) {
+  const { reader, cancelSpy } = mockSseReader(chunks, errorAt);
+  return {
+    response: { ok: true, body: { getReader: () => reader } },
+    cancelSpy,
+  };
+}
+
+describe('B1 流式中途失败处理', () => {
+  beforeEach(() => {
+    // 与上方 describe 共用 getConfigMock：不配置会导致 callLLM 里 config 为 undefined
+    getConfigMock.mockReturnValue(TEST_CONFIG);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('A. 中途断流：onToken 累计 == 前 2 块拼接（无重复），fetch 只调用 1 次（不整体重试）', async () => {
+    const chunks = [
+      'data: {"choices":[{"delta":{"content":"第一"}}]}\n\n',
+      'data: {"choices":[{"delta":{"content":"第二"}}]}\n\n',
+    ];
+    const { response, cancelSpy } = sseResponse(chunks, 2); // 读完 2 块后 error
+    const fetchMock = vi.fn(() => Promise.resolve(response));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const tokens = [];
+    await expect(
+      callLLM({
+        messages: [{ role: 'user', content: 'hi' }],
+        stream: true,
+        onToken: (t) => tokens.push(t),
+      }),
+    ).rejects.toThrow('回复中断（已输出 4 字），请重新发送');
+
+    expect(tokens.join('')).toBe('第一第二'); // 无重复
+    expect(fetchMock).toHaveBeenCalledTimes(1); // 已输出 → 不整体重试
+    expect(cancelSpy).toHaveBeenCalled(); // 流被释放
+  });
+
+  it('B. 首块前失败（retryable）→ 自动重试一次，最终拿到完整结果', async () => {
+    const failReader = {
+      read: async () => {
+        const e = new TypeError('Failed to fetch');
+        e.retryable = true;
+        throw e;
+      },
+      cancel: vi.fn(async () => {}),
+    };
+    const okStream = sseResponse([
+      'data: {"choices":[{"delta":{"content":"重试成功"}}]}\n\n',
+    ]).response;
+    const fetchMock = vi.fn()
+      .mockReturnValueOnce({ ok: true, body: { getReader: () => failReader } })
+      .mockReturnValueOnce(okStream);
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await callLLM({
+      messages: [{ role: 'user', content: 'hi' }],
+      stream: true,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.content).toBe('重试成功');
+  });
+
+  it('C. 错误路径会调用 reader.cancel（无连接泄漏）', async () => {
+    const { response, cancelSpy } = sseResponse(['data: x\n\n'], 1);
+    const fetchMock = vi.fn(() => Promise.resolve(response));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      callLLM({ messages: [{ role: 'user', content: 'hi' }], stream: true }),
+    ).rejects.toThrow();
+
+    expect(cancelSpy).toHaveBeenCalled();
+  });
+});

@@ -68,7 +68,9 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
 
   // P0 修复 2：恢复/忽略草稿
   const restoreDraft = () => {
-    setData(drafts);
+    // 剥离 savedAt：时间戳是草稿元数据，不进表单（否则保存时会带进 proposals）
+    const { savedAt, ...rest } = drafts;
+    setData(rest);
     setShowDraftRestore(false);
     showToast('草稿已恢复', 'success');
   };

@@ -16,8 +16,10 @@ import ReviewChecklist from '../components/ReviewChecklist.jsx';
 
 export default function BusinessPlan() {
   // P0 修复 1：草稿持久化——data 从纯内存态改为 localStorage 草稿，
-  // 切页/刷新不再丢失已填字段与 AI 生成内容
-  const [data, setData, resetDraft] = useLocalStorage('jutu_bp_draft', EMPTY_BP);
+  // 切页/刷新不再丢失已填字段与 AI 生成内容。
+  // 清空用深拷贝（JSON.parse(JSON.stringify(EMPTY_BP))）而非 reset()：
+  // reset 会把嵌套数组指回共享常量，后续编辑有污染 EMPTY_BP 的风险。
+  const [data, setData] = useLocalStorage('jutu_bp_draft', EMPTY_BP);
   const [currentStep, setCurrentStep] = useState(0);
   const [aiGenField, setAiGenField] = useState(null);
   const [showScore, setShowScore] = useState(false);
@@ -31,9 +33,15 @@ export default function BusinessPlan() {
 
   const update = (key, value) => setData((prev) => ({ ...prev, [key]: value }));
 
-  // P0 修复 1：清空草稿需二次确认（手输确认词走 confirm 弹框）
+  // P0 修复 1：清空草稿需二次确认（手输确认词走 confirm 弹框）。
+  // P0 体检尾巴 0-3：confirm 被用户取消/组件异常时不能变成未处理的 Promise 拒绝
   const handleClearDraft = async () => {
-    const ok = await confirm('确定清空当前草稿？已填内容将被清除且无法撤销。');
+    let ok = false;
+    try {
+      ok = await confirm('确定清空当前草稿？已填内容将被清除且无法撤销。');
+    } catch {
+      return; // 取消或异常：静默返回，不清空
+    }
     if (ok) {
       // 深拷贝 EMPTY_BP：避免 reset 共享嵌套数组引用污染常量
       setData(JSON.parse(JSON.stringify(EMPTY_BP)));

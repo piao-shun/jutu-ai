@@ -92,6 +92,13 @@ export async function callLLM({ messages, tools, temperature, stream, onToken, o
       }
       return data.choices[0].message;
     } catch (err) {
+      // B1：已经向 UI 输出过内容，就不许整体重试（否则"半截+全文"重复）；
+      // 文案改为"回复中断"，与未输出的超时/网络失败区分开
+      if (err.__emitted) {
+        err.retryable = false;
+        err.message = `回复中断（已输出 ${err.__emittedLength} 字），请重新发送`;
+        throw err;
+      }
       if (err.name === 'AbortError') {
         // fetch / 流式读取被 abort 打断：转成明确的超时错误，并标记可重试
         const timeoutError = new Error(`模型请求超时（${timeoutMs}ms）`);
@@ -128,41 +135,61 @@ async function handleStream(response, onToken) {
   let buffer = '';
   let fullContent = '';
   let toolCalls = [];
+  // B1：记录是否已向 UI 输出过 token——已输出后再失败，整体重试会导致"半截+全文"重复
+  let emitted = false;
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
 
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split('\n');
-    buffer = lines.pop() || '';
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
 
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed || !trimmed.startsWith('data: ')) continue;
-      const jsonStr = trimmed.slice(6);
-      if (jsonStr === '[DONE]') continue;
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed || !trimmed.startsWith('data: ')) continue;
+        const jsonStr = trimmed.slice(6);
+        if (jsonStr === '[DONE]') continue;
 
-      try {
-        const chunk = JSON.parse(jsonStr);
-        const delta = chunk.choices[0]?.delta;
-        if (delta?.content) {
-          fullContent += delta.content;
-          if (onToken) onToken(delta.content);
-        }
-        if (delta?.tool_calls) {
-          for (const tc of delta.tool_calls) {
-            const idx = tc.index || 0;
-            if (!toolCalls[idx]) {
-              toolCalls[idx] = { id: tc.id, type: 'function', function: { name: '', arguments: '' } };
+        try {
+          const chunk = JSON.parse(jsonStr);
+          const delta = chunk.choices[0]?.delta;
+          if (delta?.content) {
+            fullContent += delta.content;
+            if (onToken) {
+              onToken(delta.content);
+              emitted = true;
             }
-            if (tc.function?.name) toolCalls[idx].function.name += tc.function.name;
-            if (tc.function?.arguments) toolCalls[idx].function.arguments += tc.function.arguments;
           }
+          if (delta?.tool_calls) {
+            for (const tc of delta.tool_calls) {
+              const idx = tc.index || 0;
+              if (!toolCalls[idx]) {
+                toolCalls[idx] = { id: tc.id, type: 'function', function: { name: '', arguments: '' } };
+              }
+              if (tc.function?.name) toolCalls[idx].function.name += tc.function.name;
+              if (tc.function?.arguments) toolCalls[idx].function.arguments += tc.function.arguments;
+            }
+          }
+        } catch {
+          // skip invalid
         }
-      } catch {
-        // skip invalid
       }
+    }
+  } catch (err) {
+    // B1：把"是否已输出 / 已输出字数"挂到错误上，attempt() 的 catch 据此决定是否可重试
+    err.__emitted = emitted;
+    err.__emittedLength = fullContent.length;
+    throw err;
+  } finally {
+    // B1：无论正常读完还是中途失败，都显式释放底层流（cancel 幂等，
+    // 流已关闭时会 reject，吞掉即可），避免连接等 GC
+    try {
+      await reader.cancel();
+    } catch {
+      // 吞掉：流已关闭
     }
   }
 
