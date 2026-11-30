@@ -6,7 +6,7 @@ import FloatingAssistant from './components/FloatingAssistant.jsx';
 import { useLocalStorage } from './hooks/useLocalStorage.js';
 import { useHashRoute } from './hooks/useHashRoute.js';
 import { useUI } from './context/UIContext.jsx';
-import { downloadJSON, importData, clearAllData } from './utils/export.js';
+import { downloadJSON, importData, clearAllData, STORAGE_KEYS } from './utils/export.js';
 
 // P0-2 代码分割：每个页面单独 chunk，首屏只加载当前路由需要的代码
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
@@ -68,25 +68,45 @@ export default function App() {
     const file = e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (ev) => {
+    reader.onload = async (ev) => {
+      e.target.value = '';
+      let payload;
       try {
-        const count = importData(ev.target.result);
-        showToast(`导入成功，恢复了 ${count} 项数据`, 'success');
+        payload = JSON.parse(ev.target.result);
+      } catch {
+        showToast('导入失败：文件不是合法 JSON', 'error');
+        return;
+      }
+      // 导入前必须弹确认：让用户明确知道会覆盖多少项数据
+      const n = Object.keys(payload.data || {}).filter((k) => STORAGE_KEYS.includes(k)).length;
+      if (n === 0) {
+        showToast('备份文件里没有可导入的数据', 'error');
+        return;
+      }
+      const ok = await confirm(`即将用这份备份覆盖本机 ${n} 项数据，原有内容会被替换且无法撤销。继续？`);
+      if (!ok) return;
+      try {
+        const { imported, skipped, isV1 } = importData(ev.target.result);
+        const skipNote = skipped.length > 0 ? `，跳过 ${skipped.length} 个无关键` : '';
+        const v1Note = isV1 ? '（旧版备份，已兼容导入）' : '';
+        showToast(`导入成功，恢复了 ${imported} 项数据${skipNote}${v1Note}`, 'success');
         setTimeout(() => window.location.reload(), 1500);
       } catch (err) {
         showToast(`导入失败：${err.message}`, 'error');
       }
     };
     reader.readAsText(file);
-    e.target.value = '';
   };
 
   const handleClearData = async () => {
-    const ok = await confirm('确定清空所有数据？此操作不可撤销！');
-    if (ok) {
-      clearAllData();
-      window.location.reload();
+    // P2：清空数据加二次确认——必须手输"删除"两个字才能执行，防误触
+    const answer = window.prompt('此操作将清空所有数据且无法撤销。\n确认请输入：删除');
+    if (answer !== '删除') {
+      showToast('未输入确认词，已取消清空', 'info');
+      return;
     }
+    clearAllData();
+    window.location.reload();
   };
 
   const stats = {

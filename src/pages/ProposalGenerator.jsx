@@ -8,6 +8,7 @@ import TagInput from '../components/TagInput.jsx';
 import { competitions } from '../data/competitions.js';
 import { generateId } from '../utils/text.js';
 import { exportToWord, exportToPdf } from '../utils/exportProposal.js';
+import { proposalToMarkdown } from '../utils/exportMarkdown.js';
 
 import { executeTool } from '../services/tools.js';
 import { generateField, parseSpecificGoals } from '../services/aiGenerate.js';
@@ -530,6 +531,7 @@ function ProposalPreview({ data }) {
       <div className="text-center pt-4 space-x-3">
         <button onClick={() => exportToWord(data)} className="px-6 py-2 text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-all">📄 导出 Word</button>
         <button onClick={() => { const r = exportToPdf(data); if (r && !r.success) showToast(r.error, 'error'); }} className="px-6 py-2 text-white bg-red-500 rounded-lg hover:bg-red-600 transition-all">📑 导出 PDF</button>
+        <button onClick={() => proposalToMarkdown(data)} className="px-6 py-2 text-white bg-green-600 rounded-lg hover:bg-green-700 transition-all">📝 导出 Markdown</button>
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ import EChart from '../components/EChart.jsx';
 import { useUI } from '../context/UIContext.jsx';
 import { generateId } from '../utils/text.js';
 import { formatDate, getDateRange } from '../utils/date.js';
+import { weeklyToMarkdown } from '../utils/exportMarkdown.js';
 
 const EMPTY_REPORT = {
   weekNum: 1,
@@ -314,8 +315,9 @@ function ReportDetail({ report }) {
           <p className="text-gray-600 leading-relaxed">{report.reflection}</p>
         </div>
       )}
-      <div className="text-center pt-3">
+      <div className="text-center pt-3 space-x-3">
         <button onClick={() => window.print()} className="px-6 py-2 text-white bg-jutu-500 rounded-lg hover:bg-jutu-600">🖨 打印导出</button>
+        <button onClick={() => weeklyToMarkdown(report)} className="px-6 py-2 text-white bg-green-600 rounded-lg hover:bg-green-700">📝 导出 Markdown</button>
       </div>
     </div>
   );

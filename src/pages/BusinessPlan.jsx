@@ -6,6 +6,7 @@ import { useUI } from '../context/UIContext.jsx';
 import { useLocalStorage } from '../hooks/useLocalStorage.js';
 import { generateBPField } from '../services/aiGenerate.js';
 import { exportToWord } from '../utils/exportProposal.js';
+import { bpToMarkdown } from '../utils/exportMarkdown.js';
 import { generateId } from '../utils/text.js';
 import { EMPTY_BP, BP_STEPS, bpRubricDimensions, templateGenerateBP, calculateBPScore } from '../data/bpTemplates.js';
 import { reviewBP, formatBPForPreview } from '../services/bpReview.js';
@@ -260,6 +261,9 @@ export default function BusinessPlan() {
             </button>
             <button onClick={() => exportToWord(data)} className="flex-shrink-0 px-4 py-2 text-sm text-blue-600 bg-blue-50 rounded-lg border border-blue-200 hover:bg-blue-100 transition-all">
               📄 Word
+            </button>
+            <button onClick={() => bpToMarkdown(data)} className="flex-shrink-0 px-4 py-2 text-sm text-green-600 bg-green-50 rounded-lg border border-green-200 hover:bg-green-100 transition-all">
+              📝 Markdown
             </button>
             <button onClick={() => setShowScore(true)} className="flex-shrink-0 px-4 py-2 text-sm text-green-600 bg-green-50 rounded-lg border border-green-200 hover:bg-green-100 transition-all">
               📊 评分
