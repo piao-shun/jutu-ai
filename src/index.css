@@ -11,49 +11,6 @@
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   }
 
-  .dark2 body {
-    @apply bg-dark-900 text-gray-200;
-  }
-
-  .dark2 .bg-white {
-    @apply bg-dark-800;
-  }
-
-  .dark2 .text-dark-800 {
-    @apply text-gray-100;
-  }
-
-  .dark2 .text-dark-700 {
-    @apply text-gray-300;
-  }
-
-  .dark2 .text-gray-500 {
-    @apply text-gray-400;
-  }
-
-  .dark2 .text-gray-600 {
-    @apply text-gray-400;
-  }
-
-  .dark2 .border-gray-200 {
-    @apply border-dark-700;
-  }
-
-  .dark2 .border-gray-100 {
-    @apply border-dark-700;
-  }
-
-  .dark2 .bg-gray-50 {
-    @apply bg-dark-700;
-  }
-
-  .dark2 .bg-jutu-50 {
-    @apply bg-dark-800;
-  }
-
-  .dark2 .input {
-    @apply bg-dark-800 border-dark-600 text-gray-200;
-  }
 }
 
 @layer components {
@@ -88,4 +45,273 @@
 textarea {
   max-height: 300px;
   overflow-y: auto;
+}
+/* 深色模式：变量 + 全局覆盖。
+   必须放在 @layer 之外：@layer base 内的规则会被 utilities 层的 .bg-white 等覆盖
+   （cascade layer 优先级高于选择器特异性），旧 .dark2 规则因此从未生效。 */
+.dark {
+  --dark-bg-page: #111827;
+  --dark-bg-card: #1f2937;
+  --dark-bg-muted: #0b1120;
+  --dark-bg-elevated: #374151;
+  --dark-border: #374151;
+  --dark-text-primary: #f3f4f6;
+  --dark-text-secondary: #9ca3af;
+  --dark-input-bg: #1f2937;
+  --dark-input-border: #4b5563;
+  --dark-input-text: #f3f4f6;
+  --dark-amber-bg: #3a2f1b;
+  --dark-amber-border: #6b5426;
+  --dark-amber-text: #d9a441;
+  --dark-blue-bg: #1c2a3a;
+  --dark-blue-border: #2f4a63;
+  --dark-blue-text: #7fb3d9;
+  --dark-green-bg: #1d3327;
+  --dark-green-border: #2f5a41;
+  --dark-green-text: #5fa87a;
+  --dark-indigo-bg: #232235;
+  --dark-indigo-border: #3f3d66;
+  --dark-indigo-text: #a5a1e0;
+  --dark-red-bg: #3a1e1e;
+  --dark-red-border: #6b3434;
+  --dark-red-text: #e88b8b;
+  --dark-yellow-bg: #3a321b;
+  --dark-yellow-text: #d9c45f;
+  --dark-gray-border: #4b5563;
+  --dark-gray-text: #d1d5db;
+  --dark-jutu-bg: rgb(249 115 22 / 0.12);
+}
+
+.dark body {
+  background-color: var(--dark-bg-page);
+  color: var(--dark-text-primary);
+}
+
+.dark .bg-white {
+  background-color: var(--dark-bg-card);
+}
+
+.dark .bg-gray-50 {
+  background-color: var(--dark-bg-muted);
+}
+
+.dark .bg-gray-100 {
+  background-color: var(--dark-bg-elevated);
+}
+
+.dark .bg-jutu-50 {
+  background-color: rgb(249 115 22 / 0.12);
+}
+
+.dark .bg-gradient-to-r.from-jutu-50,
+.dark .bg-gradient-to-br.from-jutu-50 {
+  background-image: linear-gradient(135deg, #1f2937, #111827);
+}
+
+.dark .text-dark-800 {
+  color: var(--dark-text-primary);
+}
+
+.dark .text-dark-700 {
+  color: #e5e7eb;
+}
+
+.dark .text-gray-600,
+.dark .text-gray-500 {
+  color: var(--dark-text-secondary);
+}
+
+.dark .text-gray-400 {
+  color: #9ca3af;
+}
+
+.dark .text-jutu-700 {
+  color: #fdba74;
+}
+
+.dark .text-jutu-600 {
+  color: #fb923c;
+}
+
+.dark .border-gray-100,
+.dark .border-gray-200 {
+  border-color: var(--dark-border);
+}
+
+.dark .border-jutu-100,
+.dark .border-jutu-200 {
+  border-color: #7c2d12;
+}
+
+.dark .input {
+  background-color: var(--dark-input-bg);
+  border-color: var(--dark-input-border);
+  color: var(--dark-input-text);
+}
+/* 浅色底：状态块与 /透明度变体。用 [class~=] 精确匹配完整类名，
+   避免在 CSS 里转义 / 和 hover:。 */
+.dark [class~='bg-amber-50'],
+.dark [class~='bg-amber-50/50'],
+.dark [class~='bg-amber-50/60'],
+.dark [class~='bg-amber-100'] {
+  background-color: var(--dark-amber-bg);
+}
+
+.dark [class~='bg-blue-50'],
+.dark [class~='bg-blue-100'] {
+  background-color: var(--dark-blue-bg);
+}
+
+.dark [class~='bg-green-50'],
+.dark [class~='bg-green-100'] {
+  background-color: var(--dark-green-bg);
+}
+
+.dark [class~='bg-indigo-50'],
+.dark [class~='bg-indigo-100'] {
+  background-color: var(--dark-indigo-bg);
+}
+
+.dark [class~='bg-red-50'],
+.dark [class~='bg-red-50/50'],
+.dark [class~='bg-red-100'] {
+  background-color: var(--dark-red-bg);
+}
+
+.dark [class~='bg-yellow-100'] {
+  background-color: var(--dark-yellow-bg);
+}
+
+.dark [class~='bg-jutu-100'] {
+  background-color: rgb(249 115 22 / 0.18);
+}
+
+.dark [class~='bg-jutu-50/50'] {
+  background-color: rgb(249 115 22 / 0.08);
+}
+
+.dark [class~='bg-gray-200'] {
+  background-color: var(--dark-gray-border);
+}
+
+/* 偏暗彩色文字 */
+.dark [class~='text-amber-600'],
+.dark [class~='text-amber-700'],
+.dark [class~='text-amber-800'] {
+  color: var(--dark-amber-text);
+}
+
+.dark [class~='text-green-600'],
+.dark [class~='text-green-700'] {
+  color: var(--dark-green-text);
+}
+
+.dark [class~='text-blue-600'],
+.dark [class~='text-blue-700'] {
+  color: var(--dark-blue-text);
+}
+
+.dark [class~='text-red-600'],
+.dark [class~='text-red-700'] {
+  color: var(--dark-red-text);
+}
+
+.dark [class~='text-indigo-600'] {
+  color: var(--dark-indigo-text);
+}
+
+.dark [class~='text-yellow-600'],
+.dark [class~='text-yellow-700'] {
+  color: var(--dark-yellow-text);
+}
+
+.dark [class~='text-gray-700'],
+.dark [class~='text-gray-800'] {
+  color: var(--dark-gray-text);
+}
+
+/* 浅色状态边框 */
+.dark [class~='border-amber-200'],
+.dark [class~='border-amber-300'] {
+  border-color: var(--dark-amber-border);
+}
+
+.dark [class~='border-blue-200'] {
+  border-color: var(--dark-blue-border);
+}
+
+.dark [class~='border-green-200'] {
+  border-color: var(--dark-green-border);
+}
+
+.dark [class~='border-indigo-200'] {
+  border-color: var(--dark-indigo-border);
+}
+
+.dark [class~='border-red-200'] {
+  border-color: var(--dark-red-border);
+}
+
+.dark [class~='border-gray-300'] {
+  border-color: var(--dark-gray-border);
+}
+
+.dark [class~='border-jutu-100/50'] {
+  border-color: rgb(124 45 18 / 0.5);
+}
+
+/* 浅色渐变（from-jutu-50/50 to-white） */
+.dark [class~='from-jutu-50/50'] {
+  background-image: linear-gradient(135deg, #1f2937, #111827);
+}
+
+/* hover：浅色底 */
+.dark [class~='hover:bg-amber-50']:hover,
+.dark [class~='hover:bg-amber-100']:hover {
+  background-color: var(--dark-amber-bg);
+}
+
+.dark [class~='hover:bg-blue-50']:hover,
+.dark [class~='hover:bg-blue-100']:hover {
+  background-color: var(--dark-blue-bg);
+}
+
+.dark [class~='hover:bg-green-50']:hover,
+.dark [class~='hover:bg-green-100']:hover {
+  background-color: var(--dark-green-bg);
+}
+
+.dark [class~='hover:bg-indigo-100']:hover {
+  background-color: var(--dark-indigo-bg);
+}
+
+.dark [class~='hover:bg-red-50']:hover,
+.dark [class~='hover:bg-red-100']:hover {
+  background-color: var(--dark-red-bg);
+}
+
+.dark [class~='hover:bg-gray-50']:hover {
+  background-color: var(--dark-bg-card);
+}
+
+.dark [class~='hover:bg-gray-100']:hover {
+  background-color: var(--dark-bg-elevated);
+}
+
+.dark [class~='hover:bg-gray-200']:hover {
+  background-color: var(--dark-gray-border);
+}
+
+/* hover：边框与文字 */
+.dark [class~='hover:border-amber-300']:hover {
+  border-color: var(--dark-amber-border);
+}
+
+.dark [class~='hover:text-gray-600']:hover,
+.dark [class~='hover:text-gray-700']:hover {
+  color: var(--dark-gray-text);
+}
+
+.dark [class~='hover:text-red-600']:hover {
+  color: var(--dark-red-text);
 }

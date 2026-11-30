@@ -1,12 +1,15 @@
+import { useEffect } from 'react';
 import { useLocalStorage } from '../hooks/useLocalStorage.js';
 
 export default function ThemeToggle() {
   const [dark, setDark] = useLocalStorage('jutu_dark2', false);
 
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark);
+  }, [dark]);
+
   const toggle = () => {
-    const next = !dark;
-    setDark(next);
-    document.documentElement.classList.toggle('dark2', next);
+    setDark(!dark);
   };
 
   return (

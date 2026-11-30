@@ -97,6 +97,7 @@ export async function callLLM({ messages, tools, temperature, stream, onToken, o
       if (err.__emitted) {
         err.expose = true;
         err.retryable = false;
+        err.code = 'STREAM_INTERRUPTED';
         err.message = `回复中断（已输出 ${err.__emittedLength} 字），请重新发送`;
         throw err;
       }

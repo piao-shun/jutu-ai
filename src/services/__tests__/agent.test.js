@@ -360,3 +360,25 @@ describe('runAgent summarizing 补丁（P0 体检尾巴）', () => {
     await expect(runAgent({ query: '测试', chatHistory: [], userProfile: null })).rejects.toThrow('回复中断');
   });
 });
+describe('runAgent degraded 标记', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('summarizing 未输出内容时失败：返回 degraded=true 并拼接检索结果', async () => {
+    callLLMMock
+      .mockResolvedValueOnce({
+        content: '',
+        tool_calls: [{ id: 'tc1', function: { name: 'search_topics', arguments: '{"query":"AI"}' } }],
+      })
+      .mockResolvedValueOnce({ content: '', tool_calls: null })
+      .mockRejectedValueOnce(new Error('summary failed'));
+
+    executeToolMock.mockResolvedValue({ topics: [{ title: 'AI 选题' }] });
+
+    const result = await runAgent({ query: '测试', chatHistory: [], userProfile: null });
+
+    expect(result.degraded).toBe(true);
+    expect(result.content).toContain('模型整理回答失败');
+  });
+});

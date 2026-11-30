@@ -99,9 +99,9 @@ export default function FloatingAssistant({ pageKey, userProfile, proposals }) {
         setMessages((prev) => {
           const last = prev[prev.length - 1];
           if (last && last.streaming) {
-            return [...prev.slice(0, -1), { role: 'ai', content: result.content || last.content, offline: false }];
+            return [...prev.slice(0, -1), { role: 'ai', content: result.content || last.content, offline: false, degraded: result.degraded }];
           }
-          return [...prev, { role: 'ai', content: result.content, offline: false }];
+          return [...prev, { role: 'ai', content: result.content, offline: false, degraded: result.degraded }];
         });
       } else {
         const result = await offlineAnswer(fullQuery, userProfile);
@@ -114,11 +114,21 @@ export default function FloatingAssistant({ pageKey, userProfile, proposals }) {
       }
       setFollowUps(getFollowUpSuggestions(msg));
     } catch (e) {
-      setMessages((prev) => [...prev, {
-        role: 'ai',
-        content: `⚠️ ${e.message}`,
-        error: true,
-      }]);
+      if (e.code === 'STREAM_INTERRUPTED') {
+        setMessages((prev) => {
+          const last = prev[prev.length - 1];
+          if (last && last.role === 'ai' && last.streaming) {
+            return [...prev.slice(0, -1), { ...last, streaming: false, interrupted: true }];
+          }
+          return [...prev, { role: 'ai', content: '（回复中断，未收到内容）', interrupted: true }];
+        });
+      } else {
+        setMessages((prev) => [...prev, {
+          role: 'ai',
+          content: `⚠️ ${e.message}`,
+          error: true,
+        }]);
+      }
     } finally {
       setThinking(false);
     }
@@ -219,6 +229,18 @@ export default function FloatingAssistant({ pageKey, userProfile, proposals }) {
                       : 'bg-white text-dark-700 border border-gray-100'
                   }`}>
                     <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+                    {msg.interrupted && (
+                      <p className="mt-1 flex items-center gap-1.5">
+                        <span className="px-1.5 py-0.5 text-[10px] text-red-500 bg-red-50 rounded border border-red-200">已中断</span>
+                        <span className="text-[10px] text-gray-400">回复中断，点发送可重试</span>
+                      </p>
+                    )}
+                    {msg.offline && (
+                      <p className="mt-1 text-[10px] text-gray-400">离线回答</p>
+                    )}
+                    {msg.degraded && (
+                      <p className="mt-1 text-[10px] text-gray-400">（降级回答：模型整理失败，内容来自检索结果）</p>
+                    )}
                     {msg.images && msg.images.length > 0 && (
                       <div className="grid grid-cols-3 gap-1 mt-2">
                         {msg.images.slice(0, 6).map((img, ii) => (

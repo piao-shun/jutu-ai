@@ -232,4 +232,24 @@ describe('B1 流式中途失败处理', () => {
 
     expect(cancelSpy).toHaveBeenCalled();
   });
+
+  it('D. 中断错误携带 code = STREAM_INTERRUPTED，供 UI 按 code 判定', async () => {
+    const { response } = sseResponse(['data: {"choices":[{"delta":{"content":"半截"}}]}\n\n'], 1);
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(response)));
+
+    let caught;
+    try {
+      await callLLM({
+        messages: [{ role: 'user', content: 'hi' }],
+        stream: true,
+        onToken: () => {},
+      });
+    } catch (e) {
+      caught = e;
+    }
+
+    expect(caught).toBeTruthy();
+    expect(caught.code).toBe('STREAM_INTERRUPTED');
+    expect(caught.__emitted).toBe(true);
+  });
 });

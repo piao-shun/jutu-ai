@@ -39,6 +39,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
   const [listening, setListening] = useState(false);
   const [previewImage, setPreviewImage] = useState(null);
   const messagesEndRef = useRef(null);
+  const streamingRef = useRef('');
   const speechSupported = isSpeechSupported();
 
   useEffect(() => {
@@ -74,6 +75,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
     if (thinking) return;
     const msg = text || input.trim();
     if (!msg) return;
+    streamingRef.current = '';
 
     const userMsg = { role: 'user', content: msg, time: new Date().toISOString() };
     setChatHistory((prev) => [...prev, userMsg]);
@@ -101,7 +103,10 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
         query: msg,
         chatHistory: [...chatHistory, userMsg],
         userProfile,
-        onToken: (token) => setStreamingText((prev) => prev + token),
+        onToken: (token) => {
+          streamingRef.current += token;
+          setStreamingText((prev) => prev + token);
+        },
         onToolCall: (tc) => {
           setToolCalls((prev) => [...prev, { ...tc, status: 'running' }]);
         },
@@ -121,6 +126,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
         sources: result.sources,
         toolsUsed: result.toolsUsed,
         reflection: result.reflection,
+        degraded: result.degraded,
       };
       setChatHistory((prev) => [...prev, aiMsg]);
       setFollowUps(getFollowUpSuggestions(msg));
@@ -149,6 +155,13 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
             error: true,
           }]);
         }
+      } else if (e.code === 'STREAM_INTERRUPTED') {
+        setChatHistory((prev) => [...prev, {
+          role: 'ai',
+          content: streamingRef.current || '（回复中断，未收到内容）',
+          time: new Date().toISOString(),
+          interrupted: true,
+        }]);
       } else {
         setChatHistory((prev) => [...prev, {
           role: 'ai',
@@ -328,6 +341,15 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
                   </span>
                 )}
                 <p className="text-sm whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+                {msg.interrupted && (
+                  <p className="mt-1 flex items-center gap-1.5">
+                    <span className="px-1.5 py-0.5 text-xs text-red-500 bg-red-50 rounded border border-red-200">已中断</span>
+                    <span className="text-xs text-gray-400">回复中断，点发送可重试</span>
+                  </p>
+                )}
+                {msg.degraded && (
+                  <p className="mt-1 text-xs text-gray-400">（降级回答：模型整理失败，内容来自检索结果）</p>
+                )}
                 {msg.images && msg.images.length > 0 && (
                   <div className="grid grid-cols-3 gap-2 mt-3">
                     {msg.images.map((img, ii) => (
