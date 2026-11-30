@@ -42,28 +42,56 @@ const STANDARD_SECTIONS = [
   { key: 'risk', section: '风险分析', fields: ['riskAnalysis'] },
 ];
 
-function extractNumber(text) {
+export function extractNumber(text) {
   if (!text) return null;
-  const match = text.match(/(\d+(?:\.\d+)?)\s*(万亿|亿|万|千元|元|%)/);
+  const match = text.match(/(\d+(?:\.\d+)?)\s*(万亿|亿|万|千元|元|%)?/);
   if (!match) return null;
   const value = parseFloat(match[1]);
   const unit = match[2];
-  if (unit === '万亿') return value * 10000;
-  if (unit === '亿') return value * 10000;
-  if (unit === '万') return value;
+  if (unit === '万亿') return value * 1e12;
+  if (unit === '亿') return value * 1e8;
+  if (unit === '万') return value * 1e4;
+  // 千元 在正则里出现过，必须有自己的乘数，否则 "5千元" 会被算成 5
+  if (unit === '千元') return value * 1e3;
   return value;
 }
 
-function extractRevenue(text) {
+// 市场规模是否带了货币单位：只认单位会漏（"2026年预计"也算有数字），
+// 必须有单位才能算"有数据支撑"。
+export function hasMoneyUnit(text) {
+  return /(?:万亿|亿|万|千元|元)/.test(text || '');
+}
+
+// 金额以"元"为基准存储，展示时要回到人读得懂的单位
+export function formatMoney(n) {
+  if (n === null || n === undefined || Number.isNaN(n)) return '—';
+  if (Math.abs(n) >= 1e8) return `${(n / 1e8).toFixed(2)}亿`;
+  if (Math.abs(n) >= 1e4) return `${(n / 1e4).toFixed(2)}万`;
+  return `${n}`;
+}
+
+export function extractRevenue(text) {
   if (!text) return null;
   const match = text.match(/收入\D{0,8}(\d+(?:\.\d+)?)\s*(万亿|亿|万|元)/);
   if (!match) return null;
   const value = parseFloat(match[1]);
   const unit = match[2];
-  if (unit === '万亿') return value * 100000000;
-  if (unit === '亿') return value * 100000000;
-  if (unit === '万') return value * 10000;
+  if (unit === '万亿') return value * 1e12;
+  if (unit === '亿') return value * 1e8;
+  if (unit === '万') return value * 1e4;
   return value;
+}
+
+// SWOT 要素识别：只认中文关键词、英文整词，或"S/W/O/T + 冒号/顿号"的小标题。
+// 旧版 /[Ss]/ 会把 business、test、case study 等含字母 s 的文本误判为"已写优势"。
+export function missingSwotParts(text) {
+  const src = text || '';
+  const missing = [];
+  if (!/(?:^|\n)\s*[Ss]\s*[:：、]|优势|长处|\bStrengths?\b/i.test(src)) missing.push('优势(S)');
+  if (!/(?:^|\n)\s*[Ww]\s*[:：、]|劣势|短板|\bWeakness(?:es)?\b/i.test(src)) missing.push('劣势(W)');
+  if (!/(?:^|\n)\s*[Oo]\s*[:：、]|机会|\bOpportunit(?:y|ies)\b/i.test(src)) missing.push('机会(O)');
+  if (!/(?:^|\n)\s*[Tt]\s*[:：、]|威胁|\bThreats?\b/i.test(src)) missing.push('威胁(T)');
+  return missing;
 }
 
 function checkFieldFilled(data, fieldKey) {
@@ -124,12 +152,7 @@ export function reviewBP(data) {
   }
 
   if (checkFieldFilled(data, 'swot')) {
-    const swot = data.swot;
-    const missing = [];
-    if (!/[Ss]|优势/.test(swot)) missing.push('优势(S)');
-    if (!/[Ww]|劣势/.test(swot)) missing.push('劣势(W)');
-    if (!/[Oo]|机会/.test(swot)) missing.push('机会(O)');
-    if (!/[Tt]|威胁/.test(swot)) missing.push('威胁(T)');
+    const missing = missingSwotParts(data.swot);
     if (missing.length > 0) {
       checklist.push({
         id: 'format_swot',
@@ -144,7 +167,7 @@ export function reviewBP(data) {
 
   if (checkFieldFilled(data, 'marketSize')) {
     const size = extractNumber(data.marketSize);
-    if (size === null || size <= 0) {
+    if (size === null || size <= 0 || !hasMoneyUnit(data.marketSize)) {
       checklist.push({
         id: 'real_market_number',
         type: 'reality',
@@ -165,7 +188,7 @@ export function reviewBP(data) {
       type: 'reality',
       severity: 'warn',
       title: '财务预测趋势不合理',
-      detail: `第三年预测收入（${r3}）不高于第一年（${r1}），成长期项目收入应逐年增长，请检查预测逻辑。`,
+      detail: `第三年预测收入（${formatMoney(r3)}）不高于第一年（${formatMoney(r1)}），成长期项目收入应逐年增长，请检查预测逻辑。`,
       fieldKey: 'financialYear3',
     });
   } else if (r1 !== null && r5 !== null && r5 <= r3) {

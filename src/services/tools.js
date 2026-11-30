@@ -140,7 +140,7 @@ function execSearchTopics({ query, major, field, difficulty }) {
   if (difficulty) result = result.filter((t) => t.difficulty === difficulty);
   if (query) {
     const similar = findSimilarTopics(query, [], result);
-    result = similar.slice(0, 5).map((t) => ({ ...t, matchScore: t.similarity }));
+    result = similar.map((t) => ({ ...t, matchScore: t.similarity }));
   }
   return {
     total: result.length,

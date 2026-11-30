@@ -2,10 +2,11 @@ import { useState } from 'react';
 import Card from '../components/Card.jsx';
 import TagInput from '../components/TagInput.jsx';
 import { majors, fields } from '../data/majors.js';
+import { mergeProfile } from '../utils/profile.js';
 
 export default function Profile({ profile, setProfile, stats }) {
   const [editing, setEditing] = useState(false);
-  const [local, setLocal] = useState(profile);
+  const [local, setLocal] = useState(() => mergeProfile(profile));
 
   const save = () => {
     setProfile(local);
@@ -16,9 +17,9 @@ export default function Profile({ profile, setProfile, stats }) {
 
   const addExperience = () => update('experiences', [...(local.experiences || []), { name: '', role: '', year: '' }]);
   const updateExperience = (idx, field, value) => {
-    update('experiences', local.experiences.map((e, i) => (i === idx ? { ...e, [field]: value } : e)));
+    update('experiences', (local.experiences || []).map((e, i) => (i === idx ? { ...e, [field]: value } : e)));
   };
-  const removeExperience = (idx) => update('experiences', local.experiences.filter((_, i) => i !== idx));
+  const removeExperience = (idx) => update('experiences', (local.experiences || []).filter((_, i) => i !== idx));
 
   const dataStats = [
     { label: '收藏选题', value: stats.favoriteTopics, icon: '⭐', color: 'from-jutu-400 to-jutu-600' },

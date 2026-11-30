@@ -1,9 +1,10 @@
-import { useState, useRef, lazy, Suspense } from 'react';
+import { useState, useRef, useMemo, lazy, Suspense } from 'react';
 import FlameLogo from './components/FlameLogo.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import ThemeToggle from './components/ThemeToggle.jsx';
 import FloatingAssistant from './components/FloatingAssistant.jsx';
 import { useLocalStorage } from './hooks/useLocalStorage.js';
+import { DEFAULT_PROFILE, mergeProfile } from './utils/profile.js';
 import { useHashRoute } from './hooks/useHashRoute.js';
 import { useUI } from './context/UIContext.jsx';
 import { downloadJSON, importData, clearAllData, STORAGE_KEYS } from './utils/export.js';
@@ -47,10 +48,8 @@ export default function App() {
   const [proposalDrafts, setProposalDrafts, , errDrafts] = useLocalStorage('jutu_proposal_drafts', null);
   const [weeklyReports, setWeeklyReports, , errWeekly] = useLocalStorage('jutu_weekly_reports', []);
   const [chatHistory, setChatHistoryRaw, , errChat] = useLocalStorage('jutu_chat_history', []);
-  const [userProfile, setUserProfile, , errProfile] = useLocalStorage('jutu_user_profile', {
-    name: '', school: '', major: '', grade: '', studentId: '',
-    interests: [], experiences: [],
-  });
+  const [rawUserProfile, setUserProfile, , errProfile] = useLocalStorage('jutu_user_profile', DEFAULT_PROFILE);
+  const userProfile = useMemo(() => mergeProfile(rawUserProfile), [rawUserProfile]);
 
   // P3：文献收藏功能已随内置文献库下线（文献改在线检索），favoriteLiteratures 状态与存储键一并移除
   const hasStorageError = [errFavTopics, errProposals, errDrafts, errWeekly, errChat, errProfile].some(Boolean);

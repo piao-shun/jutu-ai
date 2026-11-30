@@ -510,6 +510,7 @@ function Field({ label, hint, children, aiField, onAiGenerate, aiLoading }) {
 }
 
 function ProposalPreview({ data }) {
+  const { showToast } = useUI();
   return (
     <div className="space-y-4 text-sm">
       <div className="text-center pb-4 border-b-2 border-jutu-200">

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { reviewBP, formatBPForPreview } from '../bpReview.js';
+import { reviewBP, formatBPForPreview, extractNumber, extractRevenue, missingSwotParts, hasMoneyUnit, formatMoney } from '../bpReview.js';
 import { EMPTY_BP, templateGenerateBP } from '../../data/bpTemplates.js';
 
 function makeFullBP() {
@@ -62,6 +62,74 @@ describe('reviewBP - 格式合规', () => {
     expect(swotIssue).toBeTruthy();
     expect(swotIssue.detail).toContain('劣势(W)');
     expect(swotIssue.detail).toContain('威胁(T)');
+  });
+});
+
+describe('extractNumber - 财务单位乘数', () => {
+  it('万亿按 1e12 计算', () => {
+    expect(extractNumber('1.5万亿')).toBe(1.5e12);
+  });
+
+  it('亿按 1e8 计算', () => {
+    expect(extractNumber('1.5亿')).toBe(1.5e8);
+  });
+
+  it('万按 1e4 计算', () => {
+    expect(extractNumber('8000万')).toBe(8e7);
+  });
+
+  it('无单位按原值计算', () => {
+    expect(extractNumber('300')).toBe(300);
+  });
+});
+
+describe('extractRevenue - 财务单位乘数', () => {
+  it('万亿按 1e12 计算，而不是与亿同乘数', () => {
+    expect(extractRevenue('预计收入1.5万亿')).toBe(1.5e12);
+  });
+
+  it('亿按 1e8 计算', () => {
+    expect(extractRevenue('预计收入1.5亿')).toBe(1.5e8);
+  });
+});
+
+describe('千元与单位校验（本轮补漏）', () => {
+  it('千元按 1e3 计算，不能当成 5', () => {
+    expect(extractNumber('5千元')).toBe(5000);
+  });
+
+  it('只有数字、没有货币单位时，不算"有数据支撑"', () => {
+    expect(hasMoneyUnit('2026年预计')).toBe(false);
+    expect(hasMoneyUnit('约 500 亿元')).toBe(true);
+  });
+
+  it('金额展示回到人读得懂的单位', () => {
+    expect(formatMoney(1.5e12)).toBe('15000.00亿');
+    expect(formatMoney(1.5e8)).toBe('1.50亿');
+    expect(formatMoney(8e7)).toBe('8000.00万');
+  });
+});
+
+describe('missingSwotParts - SWOT 要素识别', () => {
+  it('中文"优势"命中，不报缺优势', () => {
+    expect(missingSwotParts('优势：团队执行力强')).not.toContain('优势(S)');
+  });
+
+  it('英文整词 Strengths 命中', () => {
+    expect(missingSwotParts('Strengths: 技术领先')).not.toContain('优势(S)');
+  });
+
+  it('段落小标题 S： 命中', () => {
+    expect(missingSwotParts('S：团队执行力强')).not.toContain('优势(S)');
+  });
+
+  it('business plan 不误命中任何要素', () => {
+    expect(missingSwotParts('business plan')).toEqual(['优势(S)', '劣势(W)', '机会(O)', '威胁(T)']);
+  });
+
+  it('test 项目 / case study 不误命中优势', () => {
+    expect(missingSwotParts('test 项目')).toContain('优势(S)');
+    expect(missingSwotParts('case study')).toContain('优势(S)');
   });
 });
 
