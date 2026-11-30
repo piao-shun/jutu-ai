@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { knowledgeBase, knowledgeCategories } from '../data/knowledge.js';
 import { runAgent } from '../services/agent.js';
 import { offlineAnswer } from '../services/offline.js';
-import { hasApiKey, getConfig, applyProvider, PROVIDERS, getAccessToken, setAccessToken } from '../config/ai.js';
+import { hasApiKey, refreshServerStatus, getConfig, applyProvider, PROVIDERS, getAccessToken, setAccessToken } from '../config/ai.js';
 import { GOV_POLICY_SEARCH } from '../config/links.js';
 import { useUI } from '../context/UIContext.jsx';
 import { getFollowUpSuggestions } from '../utils/followUp.js';
@@ -31,7 +31,9 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
   const [provider, setProvider] = useState(getConfig().provider || 'deepseek');
   const [tokenInput, setTokenInput] = useState('');
   const [govKw, setGovKw] = useState('');
-  const [mode, setMode] = useState(hasApiKey() ? 'ai' : 'offline');
+  // P0 修复 4：不用 hasApiKey() 求值定死 mode——改为 serverReady 本地状态 + 订阅刷新，
+  // 首帧先显示离线，探测返回后自动切换到 AI 模式（无需刷新页面）
+  const [serverReady, setServerReady] = useState(hasApiKey());
   const { confirm } = useUI();
   const [followUps, setFollowUps] = useState([]);
   const [listening, setListening] = useState(false);
@@ -81,7 +83,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
     setCurrentPhase('');
     setFollowUps([]);
 
-    if (mode === 'offline' || !hasApiKey()) {
+    if (!serverReady) {
       try {
         await sendOffline(msg);
       } finally {
@@ -206,7 +208,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
           <div>
             <h2 className="text-xl font-bold text-dark-800 mb-1">🤖 炬途智能体</h2>
             <p className="text-xs text-gray-500">
-              {mode === 'ai' && hasApiKey()
+              {serverReady
                 ? '✅ AI增强模式 · 大模型 + RAG + 工具调用'
                 : '✅ 智能问答模式 · 本地知识库 + RAG检索'}
             </p>
@@ -308,9 +310,9 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
             <div className="text-center text-gray-400 py-12">
               <p className="text-4xl mb-3">🤖</p>
               <p>向炬途智能体提问任何科创问题！</p>
-              <p className="text-xs mt-2">选题规划 · 申报书撰写 · 文献检索 · 查重分析 · 答辩准备...</p>
+              <p className="text-xs mt-2">选题规划 · 申报书撰写 · 文献检索 · 答辩准备...</p>
               <p className="text-xs mt-2 text-jutu-500">
-                {mode === 'ai' && hasApiKey() ? '当前：AI增强模式' : '当前：智能问答模式'}
+                {serverReady ? '当前：AI增强模式' : '当前：智能问答模式（离线）'}
               </p>
             </div>
           )}

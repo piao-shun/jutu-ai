@@ -82,3 +82,11 @@ describe('getOfflineStatus', () => {
 
   });
 });
+describe('专业建议输出（P0 修复 5）', () => {
+  it('专业问题的回答包含专业名且不含 undefined（P0 修复 5）', async () => {
+    // 注意：不能带"选题/方向"等词，否则会先命中 topicAdvice（QUESTION_PATTERNS 首位）
+    const result = await offlineAnswer('我是电子专业的学生', null);
+    expect(result.content).toContain('电子');
+    expect(result.content).not.toContain('undefined');
+  });
+});

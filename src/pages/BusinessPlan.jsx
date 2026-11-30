@@ -15,7 +15,9 @@ import ReviewChecklist from '../components/ReviewChecklist.jsx';
 
 
 export default function BusinessPlan() {
-  const [data, setData] = useState(EMPTY_BP);
+  // P0 修复 1：草稿持久化——data 从纯内存态改为 localStorage 草稿，
+  // 切页/刷新不再丢失已填字段与 AI 生成内容
+  const [data, setData, resetDraft] = useLocalStorage('jutu_bp_draft', EMPTY_BP);
   const [currentStep, setCurrentStep] = useState(0);
   const [aiGenField, setAiGenField] = useState(null);
   const [showScore, setShowScore] = useState(false);
@@ -28,6 +30,16 @@ export default function BusinessPlan() {
   const { showToast, confirm } = useUI();
 
   const update = (key, value) => setData((prev) => ({ ...prev, [key]: value }));
+
+  // P0 修复 1：清空草稿需二次确认（手输确认词走 confirm 弹框）
+  const handleClearDraft = async () => {
+    const ok = await confirm('确定清空当前草稿？已填内容将被清除且无法撤销。');
+    if (ok) {
+      // 深拷贝 EMPTY_BP：避免 reset 共享嵌套数组引用污染常量
+      setData(JSON.parse(JSON.stringify(EMPTY_BP)));
+      showToast('草稿已清空', 'success');
+    }
+  };
 
   const handleAiGenerate = async (fieldKey) => {
     if (aiGenField) return;
@@ -66,6 +78,8 @@ export default function BusinessPlan() {
       setPlans([...plans, { ...data, id: generateId(), savedAt: new Date().toISOString() }]);
       setEditingId(null);
     }
+    // P0 修复 1：保存成功后清空草稿，避免下次进入还看到上一份已保存的内容
+    setData(JSON.parse(JSON.stringify(EMPTY_BP)));
     const review = reviewBP(data);
     setBpReviewResult(review);
     if (review.errorCount > 0 || review.warnCount > 0) {
@@ -129,6 +143,11 @@ export default function BusinessPlan() {
         </div>
 
         <StepWizard steps={BP_STEPS.map((s) => s.title)} current={currentStep} onSelect={setCurrentStep} />
+
+        <div className="flex items-center justify-between px-4 py-2 bg-amber-50/60 rounded-lg text-xs text-gray-400">
+          <span>📝 草稿已自动保存（切页/刷新不丢失）</span>
+          <button onClick={handleClearDraft} className="hover:text-red-500 transition-colors">清空草稿</button>
+        </div>
 
         <div className="mt-6 space-y-4">
           {currentStep === 0 && (
