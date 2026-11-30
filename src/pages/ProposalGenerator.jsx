@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Card from '../components/Card.jsx';
 import Modal from '../components/Modal.jsx';
 import StepWizard from '../components/StepWizard.jsx';
@@ -48,12 +48,33 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
   const [followUps, setFollowUps] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [showReview, setShowReview] = useState(false);
+  // P0 修复 2：挂载时若存在未完成草稿，顶部显示恢复条（恢复/忽略）
+  const [showDraftRestore, setShowDraftRestore] = useState(Boolean(drafts?.projectName) && !prefillTopic);
 
   const [reviewing, setReviewing] = useState(false);
   const [aiGenField, setAiGenField] = useState(null);
   const [reviewResult, setReviewResult] = useState(null);
   const [showChecklist, setShowChecklist] = useState(false);
   const { showToast, confirm } = useUI();
+
+  // P0 修复 2：真正的自动保存——空表单不写，1.5 秒防抖写入 drafts。
+  // 恢复条挂起时不自动保存，避免 prefill/编辑覆盖用户尚未决定的草稿。
+  useEffect(() => {
+    if (showDraftRestore) return;
+    if (!data.projectName && !data.background) return;
+    const t = setTimeout(() => setDrafts({ ...data, savedAt: new Date().toISOString() }), 1500);
+    return () => clearTimeout(t);
+  }, [data, showDraftRestore]);
+
+  // P0 修复 2：恢复/忽略草稿
+  const restoreDraft = () => {
+    setData(drafts);
+    setShowDraftRestore(false);
+    showToast('草稿已恢复', 'success');
+  };
+  const ignoreDraft = () => {
+    setShowDraftRestore(false);
+  };
 
   function buildPrefill(topic) {
     return {
@@ -103,7 +124,8 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
   };
 
   const saveDraft = () => {
-    setDrafts(data);
+    // P0 修复 2：手动保存也带时间戳（恢复条展示用）
+    setDrafts({ ...data, savedAt: new Date().toISOString() });
     showToast('草稿已保存', 'success');
   };
 
@@ -208,6 +230,15 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="bg-gradient-to-r from-jutu-50 to-amber-50 rounded-xl p-6 border border-jutu-100">
+        {showDraftRestore && (
+          <div className="flex items-center justify-between px-3 py-2 mb-3 bg-amber-50 rounded-lg border border-amber-300 text-sm text-amber-800">
+            <span>检测到未完成的草稿（保存于 {drafts.savedAt ? new Date(drafts.savedAt).toLocaleString() : '未知时间'}）</span>
+            <div className="flex gap-2">
+              <button onClick={restoreDraft} className="px-3 py-1 text-xs text-white bg-amber-600 rounded-lg hover:bg-amber-700 transition-all">恢复</button>
+              <button onClick={ignoreDraft} className="px-3 py-1 text-xs text-gray-600 bg-white rounded-lg border border-gray-200 hover:bg-gray-50 transition-all">忽略</button>
+            </div>
+          </div>
+        )}
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-xl font-bold text-dark-800 mb-1">📝 申报书生成</h2>

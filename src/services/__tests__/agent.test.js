@@ -312,6 +312,18 @@ describe('stableStringify 与工具调用指纹', () => {
     expect(stableStringify(undefined)).toBe('null');
   });
 });
+
+describe('runAgent shouldFallback 穿透（P0 修复 3）', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('callLLM 抛 shouldFallback 错误时 runAgent 直接 throw，不降级吞成"网络异常"', async () => {
+    callLLMMock.mockRejectedValue(Object.assign(new Error('余额不足'), { shouldFallback: true }));
+
+    await expect(runAgent({ query: '测试问题', chatHistory: [], userProfile: null })).rejects.toThrow('余额不足');
+  });
+});
 describe('runAgent 模型请求失败降级', () => {
   beforeEach(() => {
     vi.clearAllMocks();

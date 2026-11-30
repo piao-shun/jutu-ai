@@ -117,7 +117,13 @@ function innovationAdvice(question, docs) {
 
 function majorAdvice(question, docs) {
   const relevantTopics = docs.filter(d => d.type === 'topic').slice(0, 3);
-  const majorList = majors.map(m => m.name).join('、');
+  // P0 修复 5：majors 是字符串数组（src/data/vocab.js），旧代码 m.name 恒为 undefined；
+  // 类型兼容 + 最多列 12 个，避免一次列 50 多个专业撑满屏幕
+  const majorList = majors
+    .map((m) => (typeof m === 'string' ? m : m && m.name))
+    .filter(Boolean)
+    .slice(0, 12)
+    .join('、');
   
   let response = `我们支持以下专业方向的选题推荐：\n${majorList}\n\n`;
   
@@ -156,7 +162,7 @@ function generalAdvice(question, docs) {
     return response;
   }
   
-  return `我可以帮你解决以下方面的问题：\n\n🎯 **选题方法**：如何找选题、判断价值、避免重复\n📝 **申报书写作**：各部分写法、创新点提炼\n📚 **文献检索**：检索方法、查重分析\n🏆 **竞赛选择**：各竞赛区别、含金量\n👥 **团队组建**：分工、协作、冲突处理\n🎤 **答辩准备**：PPT制作、常见问题\n💡 **创新方法**：TRIZ、设计思维\n🏛 **政策查询**：跳转官方网站核对（见下方入口）\n\n请选择一个方向提问，或直接输入你的问题。`;
+  return `我可以帮你解决以下方面的问题：\n\n🎯 **选题方法**：如何找选题、判断价值、避免重复\n📝 **申报书写作**：各部分写法、创新点提炼\n📚 **文献检索**：检索方法、创新性判断\n🏆 **竞赛选择**：各竞赛区别、含金量\n👥 **团队组建**：分工、协作、冲突处理\n🎤 **答辩准备**：PPT制作、常见问题\n💡 **创新方法**：TRIZ、设计思维\n🏛 **政策查询**：跳转官方网站核对（见下方入口）\n\n请选择一个方向提问，或直接输入你的问题。`;
 }
 
 
