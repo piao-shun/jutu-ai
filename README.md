@@ -4,15 +4,15 @@
 
 **在线体验**：[https://jutu-ai.surge.sh](https://jutu-ai.surge.sh)　（免费静态托管，国内访问可能需要几秒）
 
-![对话与工具调用](screenshots/ai_new.png)
-
-<!-- P3 收尾与展示：以下三张截图由 lead 提供，文件就位后自动显示 -->
-
 ![首屏](docs/images/01-overview.png)
 
-![文献检索](docs/images/02-literature.png)
+![AI 助手 · 工具调用与来源标注](docs/images/02-assistant1.png)
 
-![备份导入](docs/images/03-backup.png)
+![AI 助手 · 完整回答与知识来源](docs/images/02-assistant2.png)
+
+![文献在线检索（OpenAlex / Crossref）](docs/images/03-literature.png)
+
+![深色模式](docs/images/04-dark.png)
 
 ---
 
