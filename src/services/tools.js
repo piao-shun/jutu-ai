@@ -1,11 +1,10 @@
 import { topics } from '../data/topics.js';
-import { literatures } from '../data/literatures.js';
 import { competitions } from '../data/competitions.js';
 import { majors, fields } from '../data/majors.js';
 
-
-import { calculateTopicSimilarity, findSimilarTopics } from '../utils/similarity.js';
+import { findSimilarTopics } from '../utils/similarity.js';
 import { retrieve } from './rag.js';
+import { searchAcademic } from './academicApi.js';
 
 // 工具注册表：definition（传给 LLM API 的完整外层形状）与 handler（本地执行函数）在此单一注册。
 // TOOL_DEFINITIONS 与 executeTool 均由本表派生，新增工具只需在此追加一项，无需改动其他位置。
@@ -83,24 +82,7 @@ const TOOLS = [
     definition: {
       type: 'function',
       function: {
-        name: 'analyze_novelty',
-        description: '选题查重分析。输入选题标题和关键词，分析已有文献中的相似度，判断选题创新性，给出差异化建议。',
-        parameters: {
-          type: 'object',
-          properties: {
-            title: { type: 'string', description: '选题标题' },
-            keywords: { type: 'array', items: { type: 'string' }, description: '关键词列表' },
-          },
-          required: ['title'],
-        },
-      },
-    },
-    handler: execAnalyzeNovelty,
-  },
-  {
-    definition: {
-      type: 'function',
-      function: {
+
         name: 'get_majors_and_fields',
         description: '获取所有支持的专业方向和研究领域列表。用于帮助用户选择筛选条件。',
         parameters: { type: 'object', properties: {} },
@@ -176,31 +158,29 @@ function execSearchTopics({ query, major, field, difficulty }) {
   };
 }
 
-function execSearchLiterature({ query, field }) {
-  let result = literatures;
-  if (field) result = result.filter((l) => l.field === field);
-  if (query) {
-    const q = query.toLowerCase();
-    result = result.filter(
-      (l) =>
-        l.title.toLowerCase().includes(q) ||
-        l.abstract.toLowerCase().includes(q) ||
-        l.keywords.some((k) => k.toLowerCase().includes(q))
-    );
+// P1-2：文献检索改为在线（OpenAlex/Crossref），内置 335 条文献库已删除。
+// LLM 调用本工具拿到真实在线结果，配合系统提示的硬约束（只引用工具返回的条目），
+// 杜绝编造文献。
+async function execSearchLiterature({ query }) {
+  if (!query) {
+    return { error: '请提供检索关键词' };
+  }
+  const results = await searchAcademic(query);
+  if (results.error) {
+    return { error: results.error };
   }
   return {
-    total: result.length,
-    literatures: result.slice(0, 5).map((l) => ({
-      id: l.id,
-      title: l.title,
-      authors: l.authors,
-      venue: l.venue,
-      year: l.year,
-      abstract: l.abstract.slice(0, 150),
-      keywords: l.keywords,
-      citations: l.citations,
-      field: l.field,
+    total: results.length,
+    literatures: results.map((r) => ({
+      title: r.title,
+      authors: r.authors.join(', '),
+      year: r.year,
+      doi: r.doi,
+      url: r.url,
+      cited_by_count: r.cited_by_count,
+      source: r.source || '在线检索',
     })),
+    note: '以上为在线检索结果（OpenAlex/Crossref），引用时请核对原文',
   };
 }
 
@@ -221,7 +201,7 @@ function execGetCompetitions() {
 
 function execGenerateProposalOutline({ title, keywords = [] }) {
   const relevantTopics = findSimilarTopics(title, keywords, topics).slice(0, 3);
-  const relevantLits = calculateTopicSimilarity(title, keywords, literatures).slice(0, 3);
+
 
   return {
     title,
@@ -245,42 +225,10 @@ function execGenerateProposalOutline({ title, keywords = [] }) {
       ],
     },
     referenceTopics: relevantTopics.map((t) => ({ title: t.title, similarity: t.similarity })),
-    referenceLiteratures: relevantLits.map((l) => ({ title: l.title, similarity: l.similarity })),
+
   };
 }
 
-function execAnalyzeNovelty({ title, keywords = [] }) {
-  let verifiedLits = literatures.filter((l) => l.verified);
-  let dataWarning = '';
-  if (verifiedLits.length === 0) {
-    verifiedLits = literatures;
-    dataWarning = '当前无已核实文献，查重结果基于未核实数据，仅供参考';
-  }
-  const results = calculateTopicSimilarity(title, keywords, verifiedLits);
-  const topSimilar = results.filter((r) => r.similarity > 5).slice(0, 10);
-  const avgSim = topSimilar.length > 0
-    ? Math.round(topSimilar.reduce((s, r) => s + r.similarity, 0) / topSimilar.length)
-    : 0;
-
-  const fieldsCount = {};
-  topSimilar.forEach((r) => { fieldsCount[r.field] = (fieldsCount[r.field] || 0) + 1; });
-  const crowdedFields = Object.entries(fieldsCount).sort((a, b) => b[1] - a[1]).slice(0, 3).map((f) => f[0]);
-  const suggestions = fields.filter((f) => !crowdedFields.includes(f)).slice(0, 4);
-
-  return {
-    averageSimilarity: avgSim,
-    similarCount: topSimilar.length,
-    crowdedFields,
-    innovationSuggestions: suggestions,
-    topSimilar: topSimilar.slice(0, 5).map((l) => ({ title: l.title, authors: l.authors, similarity: l.similarity })),
-    conclusion: avgSim > 30
-      ? '该选题与已有研究相似度较高，建议寻找差异化角度'
-      : avgSim > 15
-        ? '该选题有一定研究基础，仍有创新空间'
-        : '该选题创新性较强，研究空间较大',
-    dataWarning,
-  };
-}
 
 function execGetMajorsAndFields() {
   return { majors, fields };

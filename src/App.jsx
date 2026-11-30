@@ -127,7 +127,7 @@ export default function App() {
         return <BusinessPlan />;
 
       case 'literature':
-        return <LiteratureSearch favorites={favoriteLiteratures} onToggleFavorite={toggleFavoriteLiterature} />;
+        return <LiteratureSearch />;
       case 'weekly':
         return <WeeklyReport reports={weeklyReports} setReports={setWeeklyReports} />;
       case 'defense':

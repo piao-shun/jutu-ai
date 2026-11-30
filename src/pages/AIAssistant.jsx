@@ -14,7 +14,7 @@ const TOOL_LABELS = {
   search_literature: { icon: '📚', label: '搜索文献' },
   get_competitions: { icon: '🏆', label: '获取竞赛' },
   generate_proposal_outline: { icon: '📝', label: '生成申报大纲' },
-  analyze_novelty: { icon: '🔍', label: '查重分析' },
+
   get_majors_and_fields: { icon: '📋', label: '获取专业列表' },
 
   offline_rag: { icon: '🧠', label: '本地知识检索' },

@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { TOOL_DEFINITIONS, executeTool } from '../tools.js';
 
 describe('工具注册表', () => {
-  it('注册 7 个工具，且每个 definition.function.name 非空', () => {
-    expect(TOOL_DEFINITIONS).toHaveLength(7);
+  it('注册 6 个工具，且每个 definition.function.name 非空', () => {
+    expect(TOOL_DEFINITIONS).toHaveLength(6);
     for (const d of TOOL_DEFINITIONS) {
       expect(d.function.name).toBeTruthy();
     }

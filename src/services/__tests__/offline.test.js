@@ -77,7 +77,7 @@ describe('getOfflineStatus', () => {
     expect(status.mode).toBe('offline');
     expect(status.knowledgeCount).toBeGreaterThan(0);
     expect(status.topicCount).toBeGreaterThan(0);
-    expect(status.literatureCount).toBeGreaterThan(0);
+
     expect(status.competitionCount).toBeGreaterThan(0);
 
   });

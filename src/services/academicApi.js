@@ -1,10 +1,38 @@
-// 单次学术 API 请求的超时上限（毫秒）。导出常量是为了让测试能传小毫秒数验证
-// 超时行为，无需真等 15 秒。
-export const API_TIMEOUT_MS = 15000;
+// 文献在线检索（P1-2）：主源 OpenAlex，备源 Crossref，前端直连不经过后端。
+// 硬约束：
+// - 8 秒超时（AbortController 真取消，finally clearTimeout）
+// - OpenAlex 失败或返回空 → 自动降级 Crossref
+// - 两个源都失败 → 返回 { error }，绝不返回空数组冒充成功
+// - 空结果与网络失败必须可区分：都搜不到 → []；网络失败 → { error }
+// - 内存缓存：key = 关键词小写去空格，TTL 10 分钟，最多 100 条
 
-// 统一铁律：所有网络请求都用 AbortController 真取消，不用 Promise.race 假超时——
-// race 只是"不再等待"，fetch 仍会在后台跑完白白消耗；真取消后该隐患一并消失。
-// 成功失败都在 finally 里 clearTimeout，避免计时器泄漏。
+export const API_TIMEOUT_MS = 8000;
+
+const CACHE = new Map();
+const CACHE_TTL_MS = 10 * 60 * 1000;
+const CACHE_MAX = 100;
+
+function cacheKey(kw) {
+  return kw.toLowerCase().replace(/\s+/g, '');
+}
+
+function cacheGet(key) {
+  const entry = CACHE.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.ts > CACHE_TTL_MS) {
+    CACHE.delete(key);
+    return null;
+  }
+  return entry.results;
+}
+
+function cacheSet(key, results) {
+  if (CACHE.size >= CACHE_MAX) {
+    CACHE.delete(CACHE.keys().next().value);
+  }
+  CACHE.set(key, { ts: Date.now(), results });
+}
+
 export async function fetchWithTimeout(url, ms = API_TIMEOUT_MS) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
@@ -20,80 +48,73 @@ export async function fetchWithTimeout(url, ms = API_TIMEOUT_MS) {
   }
 }
 
-function normalizeSemanticScholar(paper) {
-  const authors = (paper.authors || []).map((a) => a.name).filter(Boolean).join(', ');
-  const keywords = [];
-  if (paper.tldr && paper.tldr.text) {
-    const tokens = paper.tldr.text.split(/[\s,;]+/).filter((t) => t.length > 2);
-    keywords.push(...tokens.slice(0, 5));
-  }
-  return {
-    title: paper.title || '无标题',
-    authors: authors || '未知',
-    venue: paper.venue || 'Semantic Scholar',
-    year: paper.year || 0,
-    keywords: keywords.length ? keywords : ['在线检索'],
-    abstract: paper.abstract || (paper.tldr ? paper.tldr.text : '暂无摘要'),
-    citations: paper.citationCount || 0,
-    url: paper.url || (paper.externalIds && paper.externalIds.DOI ? `https://doi.org/${paper.externalIds.DOI}` : ''),
-    source: 'Semantic Scholar',
-    doi: paper.externalIds && paper.externalIds.DOI ? paper.externalIds.DOI : '',
-  };
+const OPENALEX_URL = (kw) =>
+  `https://api.openalex.org/works?search=${encodeURIComponent(kw)}&per-page=5&mailto=2419944347@qq.com`;
+const CROSSREF_URL = (kw) =>
+  `https://api.crossref.org/works?query=${encodeURIComponent(kw)}&rows=5`;
+
+export async function searchOpenAlex(kw) {
+  const res = await fetchWithTimeout(OPENALEX_URL(kw));
+  if (!res.ok) throw new Error(`OpenAlex HTTP ${res.status}`);
+  const data = await res.json();
+  return (data.results || [])
+    .map((w) => {
+      const authorships = w.authorships || [];
+      const authors = authorships
+        .slice(0, 3)
+        .map((a) => a.author?.display_name)
+        .filter(Boolean);
+      // 最多 3 个，多则加"等"
+      if (authorships.length > 3) authors.push('等');
+      return {
+        title: w.display_name || '',
+        authors,
+        year: w.publication_year || null,
+        doi: (w.doi || '').replace('https://doi.org/', ''),
+        url: w.id || '',
+        cited_by_count: w.cited_by_count || 0,
+        source: w.primary_location?.source?.display_name || '',
+      };
+    })
+    .filter((r) => r.title);
 }
 
-function normalizeOpenAlex(work) {
-  const authors = (work.authorships || []).map((a) => a.author && a.author.display_name).filter(Boolean).join(', ');
-  const keywords = (work.concepts || []).slice(0, 5).map((c) => c.display_name).filter(Boolean);
-  const venue = work.host_venue && work.host_venue.display_name ? work.host_venue.display_name : 'OpenAlex';
-  const abstract = reconstructOpenAlexAbstract(work.abstract_inverted_index);
-  return {
-    title: work.title || '无标题',
-    authors: authors || '未知',
-    venue,
-    year: work.publication_year || 0,
-    keywords: keywords.length ? keywords : ['在线检索'],
-    abstract: abstract || '暂无摘要',
-    citations: work.cited_by_count || 0,
-    url: work.doi ? `https://doi.org/${work.doi}` : (work.id || ''),
-    source: 'OpenAlex',
-    doi: work.doi || '',
-  };
+export async function searchCrossref(kw) {
+  const res = await fetchWithTimeout(CROSSREF_URL(kw));
+  if (!res.ok) throw new Error(`Crossref HTTP ${res.status}`);
+  const data = await res.json();
+  return ((data.message || {}).items || [])
+    .map((item) => ({
+      title: (item.title || [])[0] || '',
+      authors: (item.author || []).slice(0, 3).map((a) => a.family).filter(Boolean),
+      year: item.issued?.['date-parts']?.[0]?.[0] || null,
+      doi: item.DOI || '',
+      url: item.DOI ? `https://doi.org/${item.DOI}` : '',
+      cited_by_count: item['is-referenced-by-count'] || 0,
+      source: (item['container-title'] || [])[0] || '',
+    }))
+    .filter((r) => r.title);
 }
 
-function reconstructOpenAlexAbstract(invertedIndex) {
-  if (!invertedIndex) return '';
-  const positions = [];
-  for (const [word, indices] of Object.entries(invertedIndex)) {
-    for (const idx of indices) {
-      positions[idx] = word;
+// 统一入口：OpenAlex 主源 → Crossref 备源 → 都失败返回 { error }
+// 返回值：结果数组（可能为空，表示"没搜到"）或 { error: "..." }（网络失败）
+export async function searchAcademic(kw) {
+  const key = cacheKey(kw);
+  const cached = cacheGet(key);
+  if (cached) return cached;
+
+  let results;
+  try {
+    results = await searchOpenAlex(kw);
+    if (results.length === 0) results = await searchCrossref(kw);
+  } catch {
+    try {
+      results = await searchCrossref(kw);
+    } catch {
+      return { error: '文献检索暂时不可用，请稍后重试或手动补充' };
     }
   }
-  return positions.filter(Boolean).join(' ');
-}
 
-export async function searchSemanticScholar(query, limit = 10) {
-  const url = `https://api.semanticscholar.org/graph/v1/paper/search?query=${encodeURIComponent(query)}&limit=${limit}&fields=title,abstract,authors,year,citationCount,venue,externalIds,url,tldr`;
-  const res = await fetchWithTimeout(url);
-  if (!res.ok) throw new Error(`Semantic Scholar API 错误: ${res.status}`);
-  const data = await res.json();
-  return (data.data || []).map(normalizeSemanticScholar);
-}
-
-export async function searchOpenAlex(query, limit = 10) {
-  const url = `https://api.openalex.org/works?search=${encodeURIComponent(query)}&per-page=${limit}`;
-  const res = await fetchWithTimeout(url);
-  if (!res.ok) throw new Error(`OpenAlex API 错误: ${res.status}`);
-  const data = await res.json();
-  return (data.results || []).map(normalizeOpenAlex);
-}
-
-export async function searchAcademic(query, source = 'auto', limit = 10) {
-  if (!query || !query.trim()) return [];
-  if (source === 'semantic') return searchSemanticScholar(query, limit);
-  if (source === 'openalex') return searchOpenAlex(query, limit);
-  try {
-    return await searchSemanticScholar(query, limit);
-  } catch (err) {
-    return searchOpenAlex(query, limit);
-  }
+  cacheSet(key, results);
+  return results;
 }

@@ -1,208 +1,210 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { searchSemanticScholar, searchOpenAlex, searchAcademic, fetchWithTimeout, API_TIMEOUT_MS } from '../academicApi.js';
+import {
+  searchAcademic,
+  searchOpenAlex,
+  searchCrossref,
+  fetchWithTimeout,
+  API_TIMEOUT_MS,
+} from '../academicApi.js';
 
-global.fetch = vi.fn();
-
-beforeEach(() => {
-  vi.clearAllMocks();
-});
-
-describe('searchSemanticScholar', () => {
-  it('正常返回归一化文献', async () => {
-    fetch.mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        data: [
-          {
-            title: 'Deep Learning Survey',
-            abstract: 'A survey of deep learning.',
-            authors: [{ name: 'Alice' }, { name: 'Bob' }],
-            year: 2023,
-            citationCount: 42,
-            venue: 'Nature',
-            externalIds: { DOI: '10.1/abc' },
-            url: 'https://example.com/paper1',
-            tldr: { text: 'deep learning survey methods' },
-          },
-        ],
-      }),
+// mock fetch：监听 signal abort 后自己 reject，否则 abort 了 promise 也不会结束
+function abortableFetch() {
+  return vi.fn((url, opts) => new Promise((_, reject) => {
+    opts.signal.addEventListener('abort', () => {
+      const e = new Error('The operation was aborted');
+      e.name = 'AbortError';
+      reject(e);
     });
-    const results = await searchSemanticScholar('deep learning', 5);
+  }));
+}
+
+function okOpenAlex(overrides = {}) {
+  return {
+    ok: true,
+    json: async () => ({
+      results: [{
+        id: 'https://openalex.org/W123',
+        display_name: '深度学习研究',
+        publication_year: 2023,
+        doi: 'https://doi.org/10.1000/abc',
+        cited_by_count: 42,
+        authorships: [
+          { author: { display_name: '张伟' } },
+          { author: { display_name: '李明' } },
+          { author: { display_name: '王芳' } },
+          { author: { display_name: '赵六' } },
+        ],
+        primary_location: { source: { display_name: '计算机学报' } },
+        ...overrides,
+      }],
+    }),
+  };
+}
+
+function okCrossref(items) {
+  return { ok: true, json: async () => ({ message: { items } }) };
+}
+
+describe('searchAcademic 文献在线检索', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('OpenAlex 正常返回 → 字段映射正确（authors 截 3 个加"等"）', async () => {
+    const fetchMock = vi.fn((url) => {
+      expect(String(url)).toContain('api.openalex.org');
+      expect(String(url)).toContain('mailto=2419944347@qq.com');
+      return Promise.resolve(okOpenAlex());
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const results = await searchAcademic('深度学习');
+
     expect(results).toHaveLength(1);
-    expect(results[0].title).toBe('Deep Learning Survey');
-    expect(results[0].authors).toBe('Alice, Bob');
-    expect(results[0].year).toBe(2023);
-    expect(results[0].citations).toBe(42);
-    expect(results[0].source).toBe('Semantic Scholar');
-    expect(results[0].doi).toBe('10.1/abc');
-    expect(results[0].keywords.length).toBeGreaterThan(0);
+    expect(results[0]).toEqual({
+      title: '深度学习研究',
+      authors: ['张伟', '李明', '王芳', '等'],
+      year: 2023,
+      doi: '10.1000/abc',
+      url: 'https://openalex.org/W123',
+      cited_by_count: 42,
+      source: '计算机学报',
+    });
   });
 
-  it('API 错误时抛异常', async () => {
-    fetch.mockResolvedValue({ ok: false, status: 429 });
-    await expect(searchSemanticScholar('test')).rejects.toThrow('Semantic Scholar API 错误: 429');
+  it('OpenAlex 超时/失败 → 自动降级 Crossref，结果正确', async () => {
+    const fetchMock = vi.fn((url) => {
+      if (String(url).includes('openalex')) return Promise.reject(new TypeError('Failed to fetch'));
+      return Promise.resolve(okCrossref([
+        { title: ['Crossref 文献'], DOI: '10.2000/xyz', issued: { 'date-parts': [[2022]] }, author: [{ family: 'Smith' }] },
+      ]));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const results = await searchAcademic('AI');
+
+    expect(results).toHaveLength(1);
+    expect(results[0]).toEqual({
+      title: 'Crossref 文献',
+      authors: ['Smith'],
+      year: 2022,
+      doi: '10.2000/xyz',
+      url: 'https://doi.org/10.2000/xyz',
+      cited_by_count: 0,
+      source: '',
+    });
+    expect(String(fetchMock.mock.calls[0][0])).toContain('openalex');
+    expect(String(fetchMock.mock.calls[1][0])).toContain('crossref');
   });
 
-  it('空数据返回空数组', async () => {
-    fetch.mockResolvedValue({ ok: true, json: async () => ({ data: [] }) });
-    const results = await searchSemanticScholar('nothing');
+  it('两个源都失败 → 返回 error，不返回空数组', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+
+    const results = await searchAcademic('两个源都失败的冷门测试词');
+
+    expect(results).toEqual({ error: '文献检索暂时不可用，请稍后重试或手动补充' });
+  });
+
+  it('同一关键词连搜两次 → 第二次命中缓存，fetch 只调用 1 次', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(okOpenAlex()));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await searchAcademic('缓存测试关键词');
+    await searchAcademic('缓存测试关键词');
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('两个源都返回空 → 返回 []（没搜到，不是 error）', async () => {
+    vi.stubGlobal('fetch', vi.fn((url) => {
+      if (String(url).includes('openalex')) {
+        return Promise.resolve({ ok: true, json: async () => ({ results: [] }) });
+      }
+      return Promise.resolve(okCrossref([]));
+    }));
+
+    const results = await searchAcademic('不存在的冷门关键词');
+
     expect(results).toEqual([]);
   });
 
-  it('缺少字段时使用默认值', async () => {
-    fetch.mockResolvedValue({
-      ok: true,
-      json: async () => ({ data: [{ title: 'Test' }] }),
+  it('缓存 TTL 10 分钟过期后 → fetch 重新调用', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(() => Promise.resolve(okOpenAlex()));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await searchAcademic('TTL 过期测试词');
+    vi.advanceTimersByTime(10 * 60 * 1000 + 1);
+    await searchAcademic('TTL 过期测试词');
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('缓存最多 100 条：超出后最早的被淘汰', async () => {
+    const fetchMock = vi.fn((url) => {
+      // 每个关键词返回不同标题，便于区分
+      const kw = decodeURIComponent(String(url).split('search=')[1] || '').split('&')[0];
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ results: [{ id: 'https://openalex.org/Wx', display_name: `标题-${kw}`, publication_year: 2023, doi: '', cited_by_count: 0, authorships: [], primary_location: { source: { display_name: '' } } }] }),
+      });
     });
-    const results = await searchSemanticScholar('test');
-    expect(results[0].authors).toBe('未知');
-    expect(results[0].venue).toBe('Semantic Scholar');
-    expect(results[0].year).toBe(0);
+    vi.stubGlobal('fetch', fetchMock);
+
+    // 填 100 条 + 1 条，第一条应被淘汰
+    const keywords = [];
+    for (let i = 0; i < 101; i++) keywords.push(`淘汰测试词${i}`);
+    await Promise.all(keywords.map((kw) => searchAcademic(kw)));
+
+    // 重新搜第 1 个关键词（最早写入，应已淘汰）→ fetch 再次调用
+    const callsBefore = fetchMock.mock.calls.length;
+    await searchAcademic(keywords[0]);
+    expect(fetchMock.mock.calls.length).toBe(callsBefore + 1);
+    // 搜第 101 个（最新写入，仍在缓存）→ 不再调用
+    await searchAcademic(keywords[100]);
+    expect(fetchMock.mock.calls.length).toBe(callsBefore + 1);
   });
 });
 
-describe('searchOpenAlex', () => {
-  it('正常返回归一化文献', async () => {
-    fetch.mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        results: [
-          {
-            title: 'Graph Neural Networks',
-            authorships: [{ author: { display_name: 'Charlie' } }],
-            host_venue: { display_name: 'ICML' },
-            publication_year: 2022,
-            cited_by_count: 100,
-            doi: '10.2/xyz',
-            concepts: [{ display_name: 'graph' }, { display_name: 'neural' }],
-            abstract_inverted_index: { 'Graph': [0], 'neural': [1], 'networks': [2] },
-          },
-        ],
-      }),
-    });
-    const results = await searchOpenAlex('graph neural', 5);
-    expect(results).toHaveLength(1);
-    expect(results[0].title).toBe('Graph Neural Networks');
-    expect(results[0].authors).toBe('Charlie');
-    expect(results[0].venue).toBe('ICML');
-    expect(results[0].year).toBe(2022);
-    expect(results[0].citations).toBe(100);
-    expect(results[0].source).toBe('OpenAlex');
-    expect(results[0].abstract).toBe('Graph neural networks');
+describe('fetchWithTimeout', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn());
   });
 
-  it('API 错误时抛异常', async () => {
-    fetch.mockResolvedValue({ ok: false, status: 500 });
-    await expect(searchOpenAlex('test')).rejects.toThrow('OpenAlex API 错误: 500');
-  });
-});
-
-describe('searchAcademic', () => {
-  it('空查询返回空数组', async () => {
-    const results = await searchAcademic('');
-    expect(results).toEqual([]);
-  });
-
-  it('source=semantic 直接调 Semantic Scholar', async () => {
-    fetch.mockResolvedValue({ ok: true, json: async () => ({ data: [{ title: 'S1' }] }) });
-    const results = await searchAcademic('test', 'semantic');
-    expect(results[0].title).toBe('S1');
-  });
-
-  it('source=openalex 直接调 OpenAlex', async () => {
-    fetch.mockResolvedValue({ ok: true, json: async () => ({ results: [{ title: 'O1' }] }) });
-    const results = await searchAcademic('test', 'openalex');
-    expect(results[0].title).toBe('O1');
-  });
-
-  it('auto 模式 Semantic Scholar 失败时回退 OpenAlex', async () => {
-    fetch
-      .mockResolvedValueOnce({ ok: false, status: 429 })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ results: [{ title: 'Fallback' }] }) });
-    const results = await searchAcademic('test', 'auto');
-    expect(results[0].title).toBe('Fallback');
-  });
-});
-describe('fetchWithTimeout 真取消（AbortController）', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
-  // 关键：mock fetch 必须监听 signal 的 abort 事件后自己 reject，
-  // 否则 abort 了 promise 也不会结束，测试会挂住直到超时。
-  function abortableFetch() {
-    return vi.fn((url, opts) => new Promise((_, reject) => {
-      opts.signal.addEventListener('abort', () => {
-        const e = new Error('The operation was aborted');
-        e.name = 'AbortError';
-        reject(e);
-      });
-    }));
-  }
-
-  it('导出常量 API_TIMEOUT_MS = 15000（原 API_TIMEOUT 语义不变）', () => {
-    expect(API_TIMEOUT_MS).toBe(15000);
+  it('导出 API_TIMEOUT_MS = 8000', () => {
+    expect(API_TIMEOUT_MS).toBe(8000);
   });
 
-  it('传 ms=50，fetch 永不返回 → reject 且 message 含"请求超时"', async () => {
-    vi.stubGlobal('fetch', abortableFetch());
-    await expect(fetchWithTimeout('https://api.test/x', 50)).rejects.toThrow('请求超时（50ms）');
-  });
-
-  it('超时后 signal.aborted === true（证明是真取消，不是不再等）', async () => {
+  it('超时 → reject 请求超时错误，且计时器清理、signal aborted', async () => {
+    vi.useFakeTimers();
     const fetchMock = abortableFetch();
     vi.stubGlobal('fetch', fetchMock);
-
-    await expect(fetchWithTimeout('https://api.test/x', 50)).rejects.toThrow('请求超时');
-    expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
-  });
-
-  it('fake timers：结束后计时器全部清理（vi.getTimerCount() === 0）', async () => {
-    vi.useFakeTimers();
-    vi.stubGlobal('fetch', abortableFetch());
 
     const resultPromise = fetchWithTimeout('https://api.test/x', 1000);
     const expectation = expect(resultPromise).rejects.toThrow('请求超时（1000ms）');
     await vi.advanceTimersByTimeAsync(1000);
     await expectation;
+
+    expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('fetch 正常返回 → res 正常透出，signal 未被 abort，计时器清理', async () => {
+  it('正常返回 → res 透传，计时器清理', async () => {
     vi.useFakeTimers();
-    let receivedOpts = null;
-    vi.stubGlobal('fetch', vi.fn(async (url, opts) => {
-      receivedOpts = opts;
-      return { ok: true, json: async () => ({}) };
-    }));
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true })));
 
     const res = await fetchWithTimeout('https://api.test/x', 1000);
 
     expect(res.ok).toBe(true);
-    expect(receivedOpts.signal.aborted).toBe(false);
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it('auto 降级：semantic 超时 → 自动改查 openalex 并返回其结果（降级语义不变）', async () => {
-    vi.useFakeTimers();
-    vi.stubGlobal('fetch', vi.fn((url, opts) => {
-      if (url.includes('semanticscholar')) {
-        return new Promise((_, reject) => {
-          opts.signal.addEventListener('abort', () => {
-            const e = new Error('The operation was aborted');
-            e.name = 'AbortError';
-            reject(e);
-          });
-        });
-      }
-      return Promise.resolve({ ok: true, json: async () => ({ results: [{ title: 'Fallback' }] }) });
-    }));
-
-    const resultPromise = searchAcademic('test', 'auto');
-    await vi.advanceTimersByTimeAsync(15000);
-    const results = await resultPromise;
-    expect(results[0].title).toBe('Fallback');
     expect(vi.getTimerCount()).toBe(0);
   });
 });

@@ -1,7 +1,7 @@
 import { retrieve, formatSources } from './rag.js';
 import { knowledgeBase } from '../data/knowledge.js';
 import { topics } from '../data/topics.js';
-import { literatures } from '../data/literatures.js';
+
 import { competitions } from '../data/competitions.js';
 
 
@@ -66,25 +66,8 @@ function proposalAdvice(question, docs) {
 }
 
 function literatureAdvice(question, docs) {
-  const relevantLit = docs.filter(d => d.type === 'literature').slice(0, 5);
-  const knowledgeMatch = matchKnowledge(question);
-  
-  let response = '';
-  if (knowledgeMatch.score > 0.05 && knowledgeMatch.match) {
-    response += knowledgeMatch.match.answer + '\n\n';
-  }
-  
-  if (relevantLit.length > 0) {
-    response += `📚 **相关文献推荐：**\n\n`;
-    for (const l of relevantLit) {
-      response += `· ${l.title}\n  ${l.content.slice(0, 100)}...\n\n`;
-    }
-    response += `💡 点击左侧"文献检索"可查看更多文献并进行收藏管理。`;
-  } else {
-    response += `文献检索建议：\n1. 在知网、万方、IEEE、ACM等数据库用关键词搜索\n2. 关注近3年顶会顶刊论文\n3. 使用本应用的"文献检索"模块进行聚合搜索\n4. 做选题查重时，搜索近2-3年是否有高度相似工作\n\n💡 点击左侧"文献检索"开始搜索。`;
-  }
-  
-  return response;
+  // P1-2：本地文献库已下线（数据不可靠），文献检索改为在线（OpenAlex/Crossref）。
+  return `本地文献库已下线（数据不可靠）。请在文献页用关键词在线检索，或到知网/万方核对。`;
 }
 
 function defenseAdvice(question, docs) {
@@ -225,7 +208,7 @@ export function getOfflineStatus() {
     mode: 'offline',
     knowledgeCount: knowledgeBase.length,
     topicCount: topics.length,
-    literatureCount: literatures.length,
+
     competitionCount: competitions.length,
 
   };

@@ -1,6 +1,6 @@
 import { knowledgeBase, knowledgeCategories } from '../data/knowledge.js';
 import { topics } from '../data/topics.js';
-import { literatures } from '../data/literatures.js';
+
 import { competitions } from '../data/competitions.js';
 import { BP_STEPS, bpRubricDimensions } from '../data/bpTemplates.js';
 import { tokenize, jaccardSimilarity, cosineSimilarityText, buildTfIdfIndex, tfIdfSimilarity } from '../utils/similarity.js';
@@ -22,14 +22,6 @@ const topicDocs = topics.map((t) => ({
   searchText: t.title + ' ' + t.description + ' ' + t.fields.join(' ') + ' ' + t.major + ' ' + t.innovations.join(' '),
 }));
 
-const literatureDocs = literatures.map((l) => ({
-  type: 'literature',
-  id: l.id,
-  title: l.title,
-  content: l.abstract,
-  searchText: l.title + ' ' + l.abstract + ' ' + l.keywords.join(' ') + ' ' + l.authors + ' ' + l.field,
-  verified: !!l.verified && !!l.doi,
-}));
 
 const competitionDocs = competitions.map((c) => ({
   type: 'competition',
@@ -64,7 +56,7 @@ const bpDocs = [
 ];
 
 // P1：政策模块已删除，检索库不再包含政策文档（政策查询改为跳转官网入口）
-const ALL_DOCS = [...knowledgeDocs, ...topicDocs, ...literatureDocs, ...competitionDocs, ...bpDocs];
+const ALL_DOCS = [...knowledgeDocs, ...topicDocs, ...competitionDocs, ...bpDocs];
 
 const TF_IDF_INDEX = buildTfIdfIndex(ALL_DOCS);
 
