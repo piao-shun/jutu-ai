@@ -5,7 +5,7 @@ const FIELD_LABELS = {
   slogan: '口号',
   executiveSummary: '执行摘要',
   background: '行业背景',
-  policySupport: '政策支持',
+
   productDesc: '产品描述',
   coreFunction: '核心功能',
   techAdvantage: '技术优势',

@@ -46,3 +46,7 @@ server/.venv/
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# SCF 构建产物（腾讯云函数部署打包）
+server/_scf_pkg/
+server/_wheels/

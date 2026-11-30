@@ -2,7 +2,6 @@ import { knowledgeBase, knowledgeCategories } from '../data/knowledge.js';
 import { topics } from '../data/topics.js';
 import { literatures } from '../data/literatures.js';
 import { competitions } from '../data/competitions.js';
-import { policies } from '../data/policies.js';
 import { BP_STEPS, bpRubricDimensions } from '../data/bpTemplates.js';
 import { tokenize, jaccardSimilarity, cosineSimilarityText, buildTfIdfIndex, tfIdfSimilarity } from '../utils/similarity.js';
 
@@ -40,15 +39,6 @@ const competitionDocs = competitions.map((c) => ({
   searchText: c.shortName + ' ' + c.fullName + ' ' + c.intro + ' ' + c.level,
 }));
 
-const policyDocs = policies.map((p) => ({
-  type: 'policy',
-  id: p.id,
-  title: p.title,
-  content: p.summary + ' 要点：' + p.keyPoints.join('、') + ' 申报条件：' + p.eligibility + ' 资助：' + p.funding,
-  searchText: p.title + ' ' + p.summary + ' ' + p.content + ' ' + p.tags.join(' ') + ' ' + p.category + ' ' + p.level + ' ' + p.issuer,
-  updatedAt: p.updatedAt || `${p.year || 2023}-06-01`,
-}));
-
 const bpDocs = [
   ...BP_STEPS.map((step, i) => ({
     type: 'bp',
@@ -73,31 +63,17 @@ const bpDocs = [
   })),
 ];
 
-const ALL_DOCS = [...knowledgeDocs, ...topicDocs, ...literatureDocs, ...competitionDocs, ...policyDocs, ...bpDocs];
+// P1：政策模块已删除，检索库不再包含政策文档（政策查询改为跳转官网入口）
+const ALL_DOCS = [...knowledgeDocs, ...topicDocs, ...literatureDocs, ...competitionDocs, ...bpDocs];
 
 const TF_IDF_INDEX = buildTfIdfIndex(ALL_DOCS);
-
-export function getPolicyFreshness(updatedAt) {
-  if (!updatedAt) return { status: 'unknown', yearsOld: null, weight: 1 };
-  const updated = new Date(updatedAt);
-  if (isNaN(updated.getTime())) return { status: 'unknown', yearsOld: null, weight: 1 };
-  const yearsOld = (Date.now() - updated.getTime()) / (365.25 * 24 * 3600 * 1000);
-  if (yearsOld <= 1) return { status: 'fresh', yearsOld, weight: 1 };
-  if (yearsOld <= 3) return { status: 'aging', yearsOld, weight: 0.85 };
-  return { status: 'stale', yearsOld, weight: 0.7 };
-}
 
 export function retrieve(query, topK = 5) {
   const { idf, docVectors } = TF_IDF_INDEX;
 
   const scored = ALL_DOCS.map((doc, i) => {
     const tfidfSim = tfIdfSimilarity(query, docVectors[i], idf);
-    let score = tfidfSim;
-    if (doc.type === 'policy') {
-      const freshness = getPolicyFreshness(doc.updatedAt);
-      score *= freshness.weight;
-    }
-    return { ...doc, score };
+    return { ...doc, score: tfidfSim };
   });
 
   return scored
@@ -162,15 +138,6 @@ export function buildContext(query) {
     }
   }
 
-  if (grouped.policy) {
-    context += '\n相关政策：\n';
-    for (const d of grouped.policy.slice(0, 3)) {
-      const freshness = getPolicyFreshness(d.updatedAt);
-      const freshnessNote = freshness.status === 'stale' ? `【时效提醒：更新于${Math.round(freshness.yearsOld)}年前，建议核实最新政策】` : freshness.status === 'aging' ? `【更新于${Math.round(freshness.yearsOld)}年前】` : '';
-      context += `- ${d.title}（${d.content.slice(0, 100)}...）${freshnessNote}\n`;
-    }
-  }
-
   if (grouped.bp) {
     context += '\n商业计划书参考：\n';
     for (const d of grouped.bp.slice(0, 3)) {
@@ -186,6 +153,5 @@ export function formatSources(docs) {
     type: d.type,
     title: d.title,
     relevance: Math.round(d.score * 100) + '%',
-    ...(d.type === 'policy' ? { freshness: getPolicyFreshness(d.updatedAt).status } : {}),
   }));
 }

@@ -1,0 +1,21 @@
+#!/bin/bash
+# SCF「Web 函数」启动文件：必须是无扩展名的可执行文件，且监听 9000 端口。
+#
+# 镜像里同时装了 3.6 / 3.7 / 3.9 / 3.10 / 3.11 / 3.12 / 3.13，
+# 但 vendor/ 里的依赖是 cp312 编译的（pydantic_core 是二进制扩展），
+# 只能跑在 3.12 上，所以这里固定用 python312，不做"取最高版本"。
+set -e
+export PORT=9000
+export PYTHONPATH="/var/user/vendor:/var/user:${PYTHONPATH}"
+export PYTHONUNBUFFERED=1
+cd /var/user
+
+PY=/var/lang/python312/bin/python3
+if [ ! -x "$PY" ]; then
+  echo "[scf_bootstrap] python312 not found at $PY" >&2
+  ls -1 /var/lang 2>/dev/null >&2 || true
+  exit 1
+fi
+
+echo "[scf_bootstrap] using $PY -> $($PY -V 2>&1)" >&2
+exec "$PY" -u app.py

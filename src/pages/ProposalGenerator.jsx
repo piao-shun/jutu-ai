@@ -8,8 +8,7 @@ import TagInput from '../components/TagInput.jsx';
 import { competitions } from '../data/competitions.js';
 import { generateId } from '../utils/text.js';
 import { exportToWord, exportToPdf } from '../utils/exportProposal.js';
-import RubricScorer from '../components/RubricScorer.jsx';
-import { searchImages } from '../data/imageLibrary.js';
+
 import { executeTool } from '../services/tools.js';
 import { generateField, parseSpecificGoals } from '../services/aiGenerate.js';
 import { runFullReview } from '../services/proposalReview.js';
@@ -44,9 +43,8 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
   const [showPreview, setShowPreview] = useState(false);
   const [showList, setShowList] = useState(false);
   const [showScore, setShowScore] = useState(false);
-  const [showImages, setShowImages] = useState(false);
-  const [imageQuery, setImageQuery] = useState('');
-  const [imageResults, setImageResults] = useState([]);
+
+  const [followUps, setFollowUps] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [showReview, setShowReview] = useState(false);
 
@@ -153,10 +151,6 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
     }
   };
 
-  const handleImageSearch = async () => {
-    const q = imageQuery.trim() || data.projectName || 'technology';
-    setImageResults(await searchImages(q, 9));
-  };
 
   const handleReview = async () => {
     setReviewing(true);
@@ -389,9 +383,7 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
             <button onClick={handleReview} className="flex-shrink-0 px-4 py-2 text-sm text-amber-600 bg-amber-50 rounded-lg border border-amber-200 hover:bg-amber-100 transition-all">
               🔍 核验
             </button>
-            <button onClick={() => { setImageQuery(data.projectName || ''); setShowImages(true); }} className="flex-shrink-0 px-4 py-2 text-sm text-purple-600 bg-purple-50 rounded-lg border border-purple-200 hover:bg-purple-100 transition-all">
-              🖼 配图
-            </button>
+
             <button onClick={async () => { setReviewResult(await runFullReview(data)); setShowChecklist(true); }} className="flex-shrink-0 px-4 py-2 text-sm text-indigo-600 bg-indigo-50 rounded-lg border border-indigo-200 hover:bg-indigo-100 transition-all">
               📋 审查清单
             </button>
@@ -425,71 +417,6 @@ export default function ProposalGenerator({ proposals, setProposals, drafts, set
         <ReviewResult result={reviewResult} reviewing={reviewing} />
       </Modal>
 
-      <Modal open={showImages} onClose={() => setShowImages(false)} title="🖼 查找配图" maxWidth="max-w-3xl">
-        <div className="space-y-4">
-          <div className="flex gap-2">
-            <input
-              value={imageQuery}
-              onChange={(e) => setImageQuery(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleImageSearch()}
-              className="input flex-1"
-              placeholder="输入关键词搜索图片（如：人工智能、创新创业、团队合作）"
-            />
-            <button onClick={handleImageSearch} className="px-4 py-2 text-sm text-white bg-jutu-500 rounded-lg hover:bg-jutu-600">
-              搜索
-            </button>
-          </div>
-          {imageResults.length === 0 ? (
-            <div className="text-center text-gray-400 py-8">
-              <p className="text-4xl mb-2">🖼</p>
-              <p>输入关键词，为你的申报书查找配图</p>
-              <p className="text-xs mt-2">提示：试试搜索与项目相关的关键词</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-3 gap-3">
-              {imageResults.map((img) => (
-                <div key={img.id} className="space-y-1">
-                  <div className="block rounded-lg overflow-hidden border border-gray-200 hover:border-jutu-300 transition-all cursor-pointer" onClick={() => {
-                    const w = window.open();
-                    if (!w) { showToast('请允许弹出窗口', 'error'); return; }
-                    w.document.write(`<html><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#1a1a1a"><img src="${img.url}" style="max-width:100%;max-height:100%"/></body></html>`);
-                  }}>
-                    <img src={img.thumbnail} alt={img.keyword || '配图'} className="w-full h-32 object-cover" />
-                  </div>
-                  <div className="flex gap-1">
-                    <button
-                      onClick={() => {
-                        const a = document.createElement('a');
-                        a.href = img.url;
-                        a.download = `${img.category || 'image'}-${img.id}.svg`;
-                        a.click();
-                      }}
-                      className="flex-1 px-2 py-1 text-xs text-blue-600 bg-blue-50 rounded border border-blue-200 hover:bg-blue-100"
-                    >
-                      下载
-                    </button>
-                    <button
-                      onClick={() => {
-                        const w = window.open();
-                        if (!w) { showToast('请允许弹出窗口', 'error'); return; }
-                        w.document.write(`<html><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#1a1a1a"><img src="${img.url}" style="max-width:100%;max-height:100%"/></body></html>`);
-                      }}
-                      className="flex-1 px-2 py-1 text-xs text-gray-600 bg-gray-50 rounded border border-gray-200 hover:bg-gray-100"
-                    >
-                      预览
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          {imageResults.length > 0 && (
-            <p className="text-xs text-gray-400 text-center">
-              💡 点击图片可查看大图，复制链接可在 Word 文档中插入图片
-            </p>
-          )}
-        </div>
-      </Modal>
 
       <Modal open={showList} onClose={() => setShowList(false)} title={`已保存的申报书 (${proposals.length})`} maxWidth="max-w-2xl">
         {proposals.length === 0 ? (

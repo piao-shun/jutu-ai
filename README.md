@@ -47,12 +47,12 @@
 | `search_topics` | 从 229 条课题库里检索方向 |
 | `search_literature` | 335 条文献检索（含 DOI 校验） |
 | `get_competitions` | 竞赛信息与时间节点 |
-| `search_policy` | 政策检索（带时效权重） |
+
 | `get_majors_and_fields` | 专业与学科方向映射 |
 | `analyze_novelty` | TF-IDF 查重，判断选题是否撞车 |
 | `generate_proposal_outline` | 按模板拼申报书骨架 |
-| `review_proposal` | 8 项规则核验（不是让模型自己打分） |
-| `search_image` | 配图检索 |
+| `review_proposal` | 7 项规则核验（不是让模型自己打分） |
+
 
 `src/services/tools.js` 里每个工具是 `{ name, definition, handler }` 一条，`TOOL_DEFINITIONS` 由它派生——**新增工具只加一条，不会漏改第 2、3 处**。
 

@@ -3,6 +3,17 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      output: {
+        // P0-2 代码分割：大依赖单独拆 chunk，首屏只加载业务代码
+        manualChunks: {
+          echarts: ['echarts'],
+          react: ['react', 'react-dom'],
+        },
+      },
+    },
+  },
   server: {
     host: '0.0.0.0',
     port: 5173,

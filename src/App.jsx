@@ -1,23 +1,25 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, lazy, Suspense } from 'react';
 import FlameLogo from './components/FlameLogo.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import ThemeToggle from './components/ThemeToggle.jsx';
-import Dashboard from './pages/Dashboard.jsx';
-import TopicRecommend from './pages/TopicRecommend.jsx';
-import ProposalGenerator from './pages/ProposalGenerator.jsx';
-import BusinessPlan from './pages/BusinessPlan.jsx';
-import PolicySearch from './pages/PolicySearch.jsx';
-import LiteratureSearch from './pages/LiteratureSearch.jsx';
-import WeeklyReport from './pages/WeeklyReport.jsx';
-import AIAssistant from './pages/AIAssistant.jsx';
-import DefensePractice from './pages/DefensePractice.jsx';
-import Profile from './pages/Profile.jsx';
-import NotFound from './pages/NotFound.jsx';
 import FloatingAssistant from './components/FloatingAssistant.jsx';
 import { useLocalStorage } from './hooks/useLocalStorage.js';
 import { useHashRoute } from './hooks/useHashRoute.js';
 import { useUI } from './context/UIContext.jsx';
 import { downloadJSON, importData, clearAllData } from './utils/export.js';
+
+// P0-2 代码分割：每个页面单独 chunk，首屏只加载当前路由需要的代码
+const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
+const TopicRecommend = lazy(() => import('./pages/TopicRecommend.jsx'));
+const ProposalGenerator = lazy(() => import('./pages/ProposalGenerator.jsx'));
+const BusinessPlan = lazy(() => import('./pages/BusinessPlan.jsx'));
+
+const LiteratureSearch = lazy(() => import('./pages/LiteratureSearch.jsx'));
+const WeeklyReport = lazy(() => import('./pages/WeeklyReport.jsx'));
+const AIAssistant = lazy(() => import('./pages/AIAssistant.jsx'));
+const DefensePractice = lazy(() => import('./pages/DefensePractice.jsx'));
+const Profile = lazy(() => import('./pages/Profile.jsx'));
+const NotFound = lazy(() => import('./pages/NotFound.jsx'));
 
 const MAX_CHAT_HISTORY = 50;
 
@@ -26,7 +28,7 @@ const NAV_ITEMS = [
   { key: 'topic', label: '选题推荐', icon: '🎯' },
   { key: 'proposal', label: '申报书', icon: '📝' },
   { key: 'bp', label: '商业计划', icon: '📋' },
-  { key: 'policy', label: '政策检索', icon: '📜' },
+
   { key: 'literature', label: '文献检索', icon: '📚' },
   { key: 'weekly', label: '周报管理', icon: '📊' },
   { key: 'defense', label: '模拟答辩', icon: '🎤' },
@@ -123,8 +125,7 @@ export default function App() {
         return <ProposalGenerator proposals={proposals} setProposals={setProposals} drafts={proposalDrafts} setDrafts={setProposalDrafts} prefillTopic={prefillTopic} />;
       case 'bp':
         return <BusinessPlan />;
-      case 'policy':
-        return <PolicySearch />;
+
       case 'literature':
         return <LiteratureSearch favorites={favoriteLiteratures} onToggleFavorite={toggleFavoriteLiterature} />;
       case 'weekly':
@@ -230,7 +231,9 @@ export default function App() {
               <span>本地存储空间不足，部分数据可能无法保存。建议导出备份后清理旧数据。</span>
             </div>
           )}
-          {renderPage()}
+          <Suspense fallback={<div className="p-8 text-center text-gray-400 animate-pulse">加载中…</div>}>
+            {renderPage()}
+          </Suspense>
         </div>
       </main>
       </div>

@@ -34,14 +34,15 @@ const AI_CONFIG = {
 4. 科研周报管理与进度追踪
 5. 答辩准备与展示指导
 6. 团队组建与分工建议
-7. 科技创新政策检索与解读（大创、挑战杯、创业补贴、专利资助、税收优惠等）
+
 
 你的回答原则：
 - 给出具体、可操作的建议，不说空话
 - 引用工具返回的真实数据，不凭空捏造
 - 如果信息不足，主动追问用户
 - 用中文回答，语气专业但友好
-- 涉及具体竞赛规则时，提醒用户以官方文件为准`,
+- 涉及具体竞赛规则时，提醒用户以官方文件为准
+- 涉及政策法规时，不要给出具体条文、文号或金额。统一回答："政策细节请到官方网站核对，我不提供政策条文。"`,
 };
 
 export function getConfig() {
@@ -55,8 +56,11 @@ export function getConfig() {
       delete parsed.apiKey;
       localStorage.setItem('jutu_ai_config', JSON.stringify(parsed));
     }
-    const { apiKey, ...safe } = parsed || {};
-    return { ...AI_CONFIG, ...safe };
+    // baseURL 必须永远由构建时的 API_BASE 决定：
+    // 老版本会在 localStorage 里存 {"baseURL":"https://api.deepseek.com/v1"}，
+    // 如果用它覆盖，浏览器就会绕过我们的后端直连上游（没 Key → 401）。
+    const { apiKey, baseURL: _staleBaseURL, ...safe } = parsed || {};
+    return { ...AI_CONFIG, ...safe, baseURL: API_BASE };
   } catch {
     return AI_CONFIG;
   }
@@ -66,7 +70,9 @@ export function saveConfig(updates) {
   const current = getConfig();
   const next = { ...current, ...updates };
   // 服务端模式：Key 由服务端持有，写入前剔除 apiKey，localStorage 永不落明文
+  // baseURL 同理不落盘：它是构建期常量，存下来只会在下次换后端时变成脏数据
   delete next.apiKey;
+  delete next.baseURL;
   localStorage.setItem('jutu_ai_config', JSON.stringify(next));
   return next;
 }

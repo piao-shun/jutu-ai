@@ -5,7 +5,7 @@ export const EMPTY_BP = {
   slogan: '',
   executiveSummary: '',
   background: '',
-  policySupport: '',
+
   productDesc: '',
   coreFunction: '',
   techAdvantage: '',
@@ -30,7 +30,7 @@ export const EMPTY_BP = {
 export const BP_STEPS = [
   { title: '项目概要', desc: '项目名称、团队、口号' },
   { title: '执行摘要', desc: '一页纸概括全盘' },
-  { title: '背景与政策', desc: '行业背景+政策支持' },
+  { title: '行业背景', desc: '行业背景与痛点' },
   { title: '产品与服务', desc: '产品描述+核心功能+技术优势' },
   { title: '市场分析', desc: '市场规模+目标用户+竞品+SWOT' },
   { title: '商业模式', desc: '商业模式+盈利方式+营销策略' },
@@ -53,7 +53,7 @@ export function templateGenerateBP(fieldKey, data) {
   const templates = {
     executiveSummary: `${name}是一个面向${data.targetUsers || '目标用户'}的创新项目，通过${data.coreFunction || '核心技术'}解决行业痛点。项目已完成原型验证，计划通过${data.revenueStream || '商业模式'}实现盈利。团队由${team}组成，具备丰富的行业经验和技术能力。寻求融资用于产品迭代和市场推广。`,
     background: `随着数字经济快速发展，${name}所在行业面临转型升级需求。当前市场存在效率低、成本高、用户体验差等痛点，亟需创新方案。本项目正是在此背景下应运而生，旨在通过技术驱动行业变革。`,
-    policySupport: `国家"十四五"规划明确支持数字经济发展和创新创业，《关于推动互联网+行动的指导意见》鼓励传统行业与互联网深度融合。教育部"互联网+"大学生创新创业大赛为高校项目提供展示和落地平台。`,
+
     productDesc: `${name}是一款面向${data.targetUsers || '目标用户'}的${data.coreFunction || '智能产品'}，通过${data.techAdvantage || '创新技术'}提供高效便捷的服务。产品已开发核心功能模块，完成MVP验证。`,
     coreFunction: `核心功能包括：1) 智能识别与分析；2) 数据可视化与决策支持；3) 用户管理与个性化推荐。各功能模块已完成开发并通过测试。`,
     techAdvantage: `技术优势：1) 基于深度学习的智能算法，精度领先；2) 轻量化部署，支持边缘设备；3) 微服务架构，高可用可扩展。已申请相关软件著作权。`,

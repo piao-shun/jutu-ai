@@ -42,6 +42,29 @@ describe('src/config/ai.js - 服务端模式（浏览器不持有 Key）', () =>
     expect(raw.model).toBe('old-model');
   });
 
+  it('getConfig 不会被 localStorage 里的旧 baseURL 覆盖（老用户绕过后端直连上游的 bug）', () => {
+    localStorage.setItem(
+      'jutu_ai_config',
+      JSON.stringify({
+        model: 'deepseek-chat',
+        baseURL: 'https://api.deepseek.com/v1',
+        apiKey: 'sk-legacy-plaintext',
+      })
+    );
+
+    const config = getConfig();
+
+    expect(config.baseURL).toBe('/v1');
+    expect(config.baseURL).not.toContain('deepseek.com');
+  });
+
+  it('saveConfig 不会把 baseURL 写进 localStorage（构建期常量不落盘）', () => {
+    saveConfig({ model: 'deepseek-chat' });
+
+    const raw = JSON.parse(localStorage.getItem('jutu_ai_config'));
+    expect(raw.baseURL).toBeUndefined();
+  });
+
   it('refreshServerStatus 联动 hasApiKey：已配置 → true，未配置/不可达 → false', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({ upstream_configured: true }) })));
     await refreshServerStatus();

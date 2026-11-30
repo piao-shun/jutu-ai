@@ -20,7 +20,7 @@ const FIELD_CONFIG = {
 const BP_FIELD_CONFIG = {
   executiveSummary: { label: '执行摘要', prompt: '请根据项目信息撰写商业计划书的执行摘要，一页纸概括全盘，包含项目定位、目标用户、核心产品、商业模式、团队亮点和融资需求。不超过500字。' },
   background: { label: '行业背景', prompt: '请根据项目信息撰写行业背景，从行业现状和痛点出发，用数据说明问题严重性和市场机会。' },
-  policySupport: { label: '政策支持', prompt: '请根据项目信息撰写相关政策支持，引用具体政策名称和条款，说明政策对项目的利好。' },
+
   productDesc: { label: '产品描述', prompt: '请根据项目信息撰写产品描述，包括一句话定义、核心功能、技术架构和用户流程。' },
   coreFunction: { label: '核心功能', prompt: '请根据项目信息撰写核心功能，列3-5个核心功能，每个用"功能名+用户场景+价值"描述。' },
   techAdvantage: { label: '技术优势', prompt: '请根据项目信息撰写技术优势，包括技术壁垒、专利/软著、算法/架构优势。' },

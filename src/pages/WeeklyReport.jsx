@@ -145,7 +145,7 @@ export default function WeeklyReport({ reports, setReports }) {
 
       <Modal open={showCreate} onClose={() => { setShowCreate(false); setEditingId(null); }} title={editingId ? '编辑周报' : '创建周报'} maxWidth="max-w-3xl">
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <label className="text-sm font-medium text-dark-700 mb-1 block">周次</label>
               <input type="number" min="1" value={data.weekNum} onChange={(e) => onWeekNumChange(parseInt(e.target.value) || 1)} className="input" />

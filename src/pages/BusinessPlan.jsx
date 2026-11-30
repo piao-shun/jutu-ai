@@ -161,9 +161,7 @@ export default function BusinessPlan() {
               <Field label="项目背景" aiField="background" onAiGenerate={handleAiGenerate} aiLoading={aiGenField === 'background'}>
                 <textarea value={data.background} onChange={(e) => update('background', e.target.value)} className="input" rows={4} placeholder="行业背景和痛点..." />
               </Field>
-              <Field label="政策支持" aiField="policySupport" onAiGenerate={handleAiGenerate} aiLoading={aiGenField === 'policySupport'}>
-                <textarea value={data.policySupport} onChange={(e) => update('policySupport', e.target.value)} className="input" rows={3} placeholder="相关政策支持..." />
-              </Field>
+
             </div>
           )}
 
@@ -293,7 +291,7 @@ export default function BusinessPlan() {
       <Modal open={showReview} onClose={() => { setShowReview(false); }} title="✅ 商业计划书格式核验" maxWidth="max-w-3xl">
         {bpReviewResult && (
           <div className="space-y-4">
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="p-3 bg-green-50 rounded-lg text-center">
                 <div className="text-2xl font-bold text-green-600">{bpReviewResult.formatScore}</div>
                 <div className="text-xs text-gray-500">格式合规分</div>

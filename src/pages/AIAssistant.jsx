@@ -3,6 +3,7 @@ import { knowledgeBase, knowledgeCategories } from '../data/knowledge.js';
 import { runAgent } from '../services/agent.js';
 import { offlineAnswer } from '../services/offline.js';
 import { hasApiKey, getConfig, applyProvider, PROVIDERS, getAccessToken, setAccessToken } from '../config/ai.js';
+import { GOV_POLICY_SEARCH } from '../config/links.js';
 import { useUI } from '../context/UIContext.jsx';
 import { getFollowUpSuggestions } from '../utils/followUp.js';
 import { isSpeechSupported, startListening, stopListening } from '../utils/speech.js';
@@ -15,8 +16,7 @@ const TOOL_LABELS = {
   generate_proposal_outline: { icon: '📝', label: '生成申报大纲' },
   analyze_novelty: { icon: '🔍', label: '查重分析' },
   get_majors_and_fields: { icon: '📋', label: '获取专业列表' },
-  search_policy: { icon: '📄', label: '政策检索' },
-  search_image: { icon: '🖼', label: '图片搜索' },
+
   offline_rag: { icon: '🧠', label: '本地知识检索' },
 };
 
@@ -30,6 +30,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
 
   const [provider, setProvider] = useState(getConfig().provider || 'deepseek');
   const [tokenInput, setTokenInput] = useState('');
+  const [govKw, setGovKw] = useState('');
   const [mode, setMode] = useState(hasApiKey() ? 'ai' : 'offline');
   const { confirm } = useUI();
   const [followUps, setFollowUps] = useState([]);
@@ -283,24 +284,20 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
             </div>
           ))}
           <div>
-            <p className="text-xs text-gray-500 mb-1.5">📋 政策查询</p>
-            <div className="flex flex-wrap gap-2">
-              {['大创项目怎么申报', '创业有哪些补贴', '专利申请有资助吗', '挑战杯竞赛规则', '大学生创业税收优惠'].map((q) => (
-                <button key={q} onClick={() => sendMessage(q)} className="px-2.5 py-1 text-xs bg-jutu-50 text-jutu-700 rounded-lg border border-jutu-100 hover:bg-jutu-100 hover:border-jutu-200 transition-all">
-                  {q}
-                </button>
-              ))}
+            <p className="text-xs text-gray-500 mb-1.5">🏛 政策查询（跳转官方网站）</p>
+            <div className="flex gap-2">
+              <input
+                value={govKw}
+                onChange={(e) => setGovKw(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { window.open(GOV_POLICY_SEARCH(govKw.trim() || '大创申报'), '_blank', 'noopener'); } }}
+                className="input flex-1"
+                placeholder="输入政策关键词，如：大创申报"
+              />
+              <button onClick={() => window.open(GOV_POLICY_SEARCH(govKw.trim() || '大创申报'), '_blank', 'noopener')} className="px-3 py-2 text-xs text-white bg-jutu-500 rounded-lg hover:bg-jutu-600 transition-all">
+                去官网查 →
+              </button>
             </div>
-          </div>
-          <div>
-            <p className="text-xs text-gray-500 mb-1.5">🖼 图片搜索</p>
-            <div className="flex flex-wrap gap-2">
-              {['查找人工智能图片', '查找创新创业图片', '查找科技竞赛图片', '查找团队合作图片'].map((q) => (
-                <button key={q} onClick={() => sendMessage(q)} className="px-2.5 py-1 text-xs bg-jutu-50 text-jutu-700 rounded-lg border border-jutu-100 hover:bg-jutu-100 hover:border-jutu-200 transition-all">
-                  {q}
-                </button>
-              ))}
-            </div>
+            <p className="text-xs text-gray-400 mt-1">不调用模型、不提供政策条文；结果以官方网站为准</p>
           </div>
         </div>
       </div>
@@ -412,6 +409,7 @@ export default function AIAssistant({ chatHistory, setChatHistory, userProfile }
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !thinking) { e.preventDefault(); sendMessage(); } }}
+            onFocus={(e) => { setTimeout(() => e.target.closest('div')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 250); }}
             className="input flex-1"
             placeholder={listening ? '正在听...' : '输入你的问题...'}
             disabled={thinking}

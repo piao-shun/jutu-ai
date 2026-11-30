@@ -3,8 +3,8 @@ import { knowledgeBase } from '../data/knowledge.js';
 import { topics } from '../data/topics.js';
 import { literatures } from '../data/literatures.js';
 import { competitions } from '../data/competitions.js';
-import { policies } from '../data/policies.js';
-import { searchImages } from '../data/imageLibrary.js';
+
+
 import { majors } from '../data/majors.js';
 import { tokenize, jaccardSimilarity } from '../utils/similarity.js';
 
@@ -17,8 +17,7 @@ const QUESTION_PATTERNS = [
   { pattern: /竞赛|比赛|挑战杯|互联网|大创/, handler: 'competitionAdvice' },
   { pattern: /创新|TRIZ|设计思维/, handler: 'innovationAdvice' },
   { pattern: /专业|计算机|通信|机械|电子|自动化/, handler: 'majorAdvice' },
-  { pattern: /政策|补贴|资助|经费|奖励|税收|专利|知识产权|扶持|基金|贷款|报销|保研|学分|孵化/, handler: 'policyAdvice' },
-  { pattern: /图片|配图|插图|找图|搜图|image|图库/, handler: 'imageAdvice' },
+
 ];
 
 function matchKnowledge(question) {
@@ -174,47 +173,9 @@ function generalAdvice(question, docs) {
     return response;
   }
   
-  return `我可以帮你解决以下方面的问题：\n\n🎯 **选题方法**：如何找选题、判断价值、避免重复\n📝 **申报书写作**：各部分写法、创新点提炼\n📚 **文献检索**：检索方法、查重分析\n🏆 **竞赛选择**：各竞赛区别、含金量\n👥 **团队组建**：分工、协作、冲突处理\n🎤 **答辩准备**：PPT制作、常见问题\n💡 **创新方法**：TRIZ、设计思维\n📋 **政策查询**：大创、挑战杯、创业补贴、专利资助等\n🖼 **图片搜索**：为商业计划书、申报书查找配图\n\n请选择一个方向提问，或直接输入你的问题。`;
+  return `我可以帮你解决以下方面的问题：\n\n🎯 **选题方法**：如何找选题、判断价值、避免重复\n📝 **申报书写作**：各部分写法、创新点提炼\n📚 **文献检索**：检索方法、查重分析\n🏆 **竞赛选择**：各竞赛区别、含金量\n👥 **团队组建**：分工、协作、冲突处理\n🎤 **答辩准备**：PPT制作、常见问题\n💡 **创新方法**：TRIZ、设计思维\n🏛 **政策查询**：跳转官方网站核对（见下方入口）\n\n请选择一个方向提问，或直接输入你的问题。`;
 }
 
-function policyAdvice(question, docs) {
-  const relevantPolicies = docs.filter(d => d.type === 'policy').slice(0, 5);
-  const knowledgeMatch = matchKnowledge(question);
-  
-  let response = '';
-  if (knowledgeMatch.score > 0.05 && knowledgeMatch.match) {
-    response += knowledgeMatch.match.answer + '\n\n';
-  }
-  
-  if (relevantPolicies.length > 0) {
-    response += `📋 **相关政策信息：**\n\n`;
-    for (const p of relevantPolicies) {
-      response += `· **${p.title}**\n  ${p.content.slice(0, 120)}...\n\n`;
-    }
-    response += `💡 提示：在"政策检索"页面可查看完整政策详情和申报指南。`;
-  } else {
-    const allPolicies = policies.slice(0, 5);
-    response += `📋 **常见科创政策：**\n\n`;
-    for (const p of allPolicies) {
-      response += `· **${p.title}**\n  ${p.content.slice(0, 80)}...\n\n`;
-    }
-    response += `💡 提示：在"政策检索"页面可查看更多政策详情，或告诉我你关心的具体政策类型（如大创、挑战杯、创业补贴等）。`;
-  }
-  
-  return response;
-}
-
-async function imageAdvice(question, docs) {
-  const keywords = question.replace(/图片|配图|插图|找图|搜图|image|图库|帮忙|查找|一下|的|吗|呢/g, '').trim() || 'technology';
-  const images = await searchImages(keywords, 6);
-
-  let response = `🖼 **为你生成与「${keywords}」相关的配图：**\n\n`;
-  response += `共 ${images.length} 张示意图，可在下方预览。\n\n`;
-  response += `💡 这些是程序生成的配色卡片图，用于预览排版。正式提交请替换为项目真实照片。\n`;
-  response += `在申报书生成器中，点击「🖼 配图」按钮可搜索并插入图片到文档中。`;
-
-  return { content: response, images, sources: [], toolsUsed: ['search_image'] };
-}
 
 export async function offlineAnswer(question, userProfile) {
   const docs = retrieve(question, 8);
@@ -238,8 +199,7 @@ export async function offlineAnswer(question, userProfile) {
     case 'competitionAdvice': response = competitionAdvice(question, docs); break;
     case 'innovationAdvice': response = innovationAdvice(question, docs); break;
     case 'majorAdvice': response = majorAdvice(question, docs); break;
-    case 'policyAdvice': response = policyAdvice(question, docs); break;
-    case 'imageAdvice': response = await imageAdvice(question, docs); break;
+
     default: response = generalAdvice(question, docs);
   }
   
@@ -267,6 +227,6 @@ export function getOfflineStatus() {
     topicCount: topics.length,
     literatureCount: literatures.length,
     competitionCount: competitions.length,
-    policyCount: policies.length,
+
   };
 }

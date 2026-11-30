@@ -1,33 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { retrieve, buildContext, formatSources, getPolicyFreshness } from '../rag.js';
+import { retrieve, buildContext, formatSources } from '../rag.js';
 
-describe('getPolicyFreshness', () => {
-  it('1年内为 fresh，权重 1', () => {
-    const recent = new Date(Date.now() - 180 * 24 * 3600 * 1000).toISOString().slice(0, 10);
-    const result = getPolicyFreshness(recent);
-    expect(result.status).toBe('fresh');
-    expect(result.weight).toBe(1);
-  });
-
-  it('1-3年为 aging，权重 0.85', () => {
-    const aging = new Date(Date.now() - 2 * 365.25 * 24 * 3600 * 1000).toISOString().slice(0, 10);
-    const result = getPolicyFreshness(aging);
-    expect(result.status).toBe('aging');
-    expect(result.weight).toBe(0.85);
-  });
-
-  it('3年以上为 stale，权重 0.7', () => {
-    const result = getPolicyFreshness('2019-06-01');
-    expect(result.status).toBe('stale');
-    expect(result.weight).toBe(0.7);
-  });
-
-  it('空值/无效日期为 unknown，权重 1', () => {
-    expect(getPolicyFreshness('').status).toBe('unknown');
-    expect(getPolicyFreshness(undefined).weight).toBe(1);
-    expect(getPolicyFreshness('invalid-date').status).toBe('unknown');
-  });
-});
 
 describe('retrieve', () => {
   it('结果按分数降序排列', () => {

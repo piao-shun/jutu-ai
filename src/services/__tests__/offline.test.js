@@ -43,11 +43,10 @@ describe('offlineAnswer 问题分类', () => {
     expect(result.content.length).toBeGreaterThan(0);
   });
 
-  it('图片类问题返回 images 属性', async () => {
+  it('图片类问题不再提供图片搜索（P0-1 已删该功能）', async () => {
     const result = await offlineAnswer('查找人工智能图片', null);
-    expect(result).toHaveProperty('images');
-    expect(Array.isArray(result.images)).toBe(true);
-    expect(result.toolsUsed).toContain('search_image');
+
+    expect(result).not.toHaveProperty('images');
   });
 
   it('返回结果包含 sources 数组', async () => {
@@ -80,6 +79,6 @@ describe('getOfflineStatus', () => {
     expect(status.topicCount).toBeGreaterThan(0);
     expect(status.literatureCount).toBeGreaterThan(0);
     expect(status.competitionCount).toBeGreaterThan(0);
-    expect(status.policyCount).toBeGreaterThan(0);
+
   });
 });

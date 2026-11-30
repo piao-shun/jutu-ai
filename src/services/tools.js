@@ -2,8 +2,8 @@ import { topics } from '../data/topics.js';
 import { literatures } from '../data/literatures.js';
 import { competitions } from '../data/competitions.js';
 import { majors, fields } from '../data/majors.js';
-import { policies, policyCategories, policyLevels } from '../data/policies.js';
-import { searchImages } from '../data/imageLibrary.js';
+
+
 import { calculateTopicSimilarity, findSimilarTopics } from '../utils/similarity.js';
 import { retrieve } from './rag.js';
 
@@ -112,43 +112,8 @@ const TOOLS = [
     definition: {
       type: 'function',
       function: {
-        name: 'search_policy',
-        description: '搜索科技创新相关政策。根据关键词返回相关政策文件，包含政策名称、级别、发布部门、核心内容、申报条件、资助额度等。',
-        parameters: {
-          type: 'object',
-          properties: {
-            query: { type: 'string', description: '搜索关键词（如：大创、挑战杯、创业补贴、专利、税收优惠等）' },
-            level: { type: 'string', enum: ['国家级', '省级', '校级'], description: '政策级别筛选（可选）' },
-            category: { type: 'string', enum: ['竞赛申报', '资金扶持', '教育培训', '成果转化', '就业创业'], description: '政策类别筛选（可选）：竞赛申报（大创/挑战杯/互联网+/蓝桥杯/数学建模/竞赛奖励）、资金扶持（扶持/税收/奖学金/基金/孵化）、教育培训、成果转化（转化/知识产权/产学研）、就业创业' },
-          },
-          required: ['query'],
-        },
-      },
-    },
-    handler: execSearchPolicy,
-  },
-  {
-    definition: {
-      type: 'function',
-      function: {
-        name: 'search_image',
-        description: '搜索与关键词相关的图片，用于商业计划书、申报书等文档配图。返回多张相关图片的URL和预览信息。',
-        parameters: {
-          type: 'object',
-          properties: {
-            query: { type: 'string', description: '图片搜索关键词（中英文均可，如：人工智能、education、startup、technology等）' },
-            count: { type: 'number', description: '返回图片数量（默认6，最多12）' },
-          },
-          required: ['query'],
-        },
-      },
-    },
-    handler: execSearchImage,
-  },
-  {
-    definition: {
-      type: 'function',
-      function: {
+
+
         name: 'review_proposal',
         description: '事实核验链。对申报书内容进行多维度核验，包括政策引用、竞赛信息、技术方案合理性、创新点实质性、团队完整性等，返回逐项核验结果和改进建议。',
         parameters: {
@@ -320,47 +285,8 @@ function execAnalyzeNovelty({ title, keywords = [] }) {
 function execGetMajorsAndFields() {
   return { majors, fields };
 }
-function execSearchPolicy({ query, level, category }) {
-  let result = policies;
-  if (level) result = result.filter((p) => p.level === level);
-  if (category) result = result.filter((p) => p.category === category);
-  if (query) {
-    const q = query.toLowerCase();
-    result = result.filter(
-      (p) =>
-        p.title.toLowerCase().includes(q) ||
-        p.summary.toLowerCase().includes(q) ||
-        p.content.toLowerCase().includes(q) ||
-        p.tags.some((t) => t.toLowerCase().includes(q)) ||
-        p.category.toLowerCase().includes(q)
-    );
-  }
-  return {
-    total: result.length,
-    policies: result.slice(0, 5).map((p) => ({
-      id: p.id,
-      title: p.title,
-      level: p.level,
-      category: p.category,
-      issuer: p.issuer,
-      year: p.year,
-      deadline: p.deadline,
-      summary: p.summary,
-      keyPoints: p.keyPoints,
-      eligibility: p.eligibility,
-      funding: p.funding,
-    })),
-  };
-}
-async function execSearchImage({ query, count = 6 }) {
-  const images = await searchImages(query, count);
-  return {
-    total: images.length,
-    query,
-    images,
-    tip: '以上为程序生成的示意图（SVG），用于预览排版效果。正式提交申报书时请替换为项目真实照片或截图。',
-  };
-}
+
+
 function execReviewProposal({ title, background = '', innovations = [], techRoute = '', competition = '', members = [], schedule = '' }) {
   const checks = [];
 
@@ -440,22 +366,6 @@ function execReviewProposal({ title, background = '', innovations = [], techRout
         : '缺少进度安排，需制定时间节点',
   });
 
-  const policyKeywords = ['大创', '挑战杯', '互联网+', '蓝桥杯', '数学建模', '创业', '专利', '税收'];
-  const mentionedPolicies = policyKeywords.filter(k =>
-    (background + techRoute).toLowerCase().includes(k.toLowerCase())
-  );
-  const matchedPolicies = mentionedPolicies.map(k => {
-    const p = policies.find(p => p.title.includes(k) || p.category.includes(k) || p.tags.includes(k));
-    return p ? { keyword: k, title: p.title, level: p.level } : null;
-  }).filter(Boolean);
-
-  checks.push({
-    item: '政策引用核验',
-    status: matchedPolicies.length > 0 ? 'pass' : 'warn',
-    detail: matchedPolicies.length > 0
-      ? `引用了${matchedPolicies.length}条相关政策：${matchedPolicies.map(p => p.title).join('；')}`
-      : '未引用具体政策，建议关联大创、挑战杯等政策增强说服力',
-  });
 
   const passed = checks.filter(c => c.status === 'pass').length;
   const warnings = checks.filter(c => c.status === 'warn').length;

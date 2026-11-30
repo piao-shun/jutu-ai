@@ -84,3 +84,8 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #F97316;
 }
+/* P0-3 移动端：长文本输入区限高 + 内部滚动，避免页面被长内容撑得很长 */
+textarea {
+  max-height: 300px;
+  overflow-y: auto;
+}
