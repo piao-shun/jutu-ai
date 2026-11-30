@@ -339,3 +339,24 @@ describe('runAgent 模型请求失败降级', () => {
     expect(result.iterations).toBe(1);
   });
 });
+describe('runAgent summarizing 补丁（P0 体检尾巴）', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('__emitted 错误原样抛出：不降级吞成"整理失败"（半截+全文重复禁令）', async () => {
+    // 三次 callLLM：①工具调用轮 → ②主循环返回空内容 → ③summarizing 抛出带 __emitted 的错误
+    // （summarizing 是流式，中途失败时 UI 已有半截内容，降级会"半截+全文"重复）
+    callLLMMock
+      .mockResolvedValueOnce({
+        content: '',
+        tool_calls: [{ id: 'tc1', function: { name: 'search_topics', arguments: '{"query":"AI"}' } }],
+      })
+      .mockResolvedValueOnce({ content: '', tool_calls: null })
+      .mockRejectedValueOnce(Object.assign(new Error('回复中断（已输出 12 字）'), { __emitted: true }));
+
+    executeToolMock.mockResolvedValue({ topics: [] });
+
+    await expect(runAgent({ query: '测试', chatHistory: [], userProfile: null })).rejects.toThrow('回复中断');
+  });
+});

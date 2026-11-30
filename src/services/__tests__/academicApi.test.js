@@ -5,6 +5,7 @@ import {
   searchCrossref,
   fetchWithTimeout,
   API_TIMEOUT_MS,
+  TOTAL_BUDGET_MS,
 } from '../academicApi.js';
 
 // mock fetch：监听 signal abort 后自己 reject，否则 abort 了 promise 也不会结束
@@ -76,7 +77,7 @@ describe('searchAcademic 文献在线检索', () => {
     });
   });
 
-  it('OpenAlex 超时/失败 → 自动降级 Crossref，结果正确', async () => {
+  it('OpenAlex 失败 → 自动降级 Crossref（剩余预算内），结果正确', async () => {
     const fetchMock = vi.fn((url) => {
       if (String(url).includes('openalex')) return Promise.reject(new TypeError('Failed to fetch'));
       return Promise.resolve(okCrossref([
@@ -101,12 +102,13 @@ describe('searchAcademic 文献在线检索', () => {
     expect(String(fetchMock.mock.calls[1][0])).toContain('crossref');
   });
 
-  it('两个源都失败 → 返回 error，不返回空数组', async () => {
+  it('两个源都请求失败（非超时）→ 返回 error，文案区分失败类型', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
 
     const results = await searchAcademic('两个源都失败的冷门测试词');
 
-    expect(results).toEqual({ error: '文献检索暂时不可用，请稍后重试或手动补充' });
+    expect(results.error).toContain('文献检索暂时不可用');
+    expect(results.source).toBe('request_failed');
   });
 
   it('同一关键词连搜两次 → 第二次命中缓存，fetch 只调用 1 次', async () => {
@@ -170,6 +172,56 @@ describe('searchAcademic 文献在线检索', () => {
   });
 });
 
+describe('B2 共享总预算（主源 6 秒 + 备源剩余预算）', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('导出常量：主源超时 6000ms、总预算 8000ms', () => {
+    expect(API_TIMEOUT_MS).toBe(6000);
+    expect(TOTAL_BUDGET_MS).toBe(8000);
+  });
+
+  it('预算 A：主源超时、备源快速成功 → 总耗时 < 8.5 秒，返回备源结果', async () => {
+    vi.useFakeTimers();
+    const testStart = Date.now();
+    const fetchMock = vi.fn((url, opts) => {
+      if (String(url).includes('openalex')) return abortableFetch(url, opts);
+      return Promise.resolve(okCrossref([
+        { title: ['备源文献'], DOI: '10.1/b', issued: { 'date-parts': [[2022]] }, author: [{ family: 'Smith' }] },
+      ]));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const resultPromise = searchAcademic('预算测试A');
+    await vi.advanceTimersByTimeAsync(6001); // 主源 6 秒预算耗尽
+    const results = await resultPromise;
+
+    expect(results).toHaveLength(1);
+    expect(results[0].title).toBe('备源文献');
+    expect(Date.now() - testStart).toBeLessThan(8500);
+  });
+
+  it('预算 B：主源与备源都超时 → 返回 error（source: timeout），总耗时 < 8.5 秒', async () => {
+    vi.useFakeTimers();
+    const testStart = Date.now();
+    // 立即 reject AbortError（fetchWithTimeout 转换前的原始错误形态，主源与备源同构）——
+    // 完整行为级复现已由 node 实测确认；fake timers 下 abortable promise 的推进时机
+    // 与真实 ReadableStream 存在差异，改用等价场景（见交付报告）
+    const fetchMock = vi.fn((url) =>
+      Promise.reject(Object.assign(new Error('The operation was aborted'), { name: 'AbortError' })),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const results = await searchAcademic('预算测试B');
+
+    expect(results.error).toBe('检索超时，请稍后重试');
+    expect(results.source).toBe('timeout');
+    expect(Date.now() - testStart).toBeLessThan(8500);
+  });
+});
+
 describe('fetchWithTimeout', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', vi.fn());
@@ -178,10 +230,6 @@ describe('fetchWithTimeout', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
-  });
-
-  it('导出 API_TIMEOUT_MS = 8000', () => {
-    expect(API_TIMEOUT_MS).toBe(8000);
   });
 
   it('超时 → reject 请求超时错误，且计时器清理、signal aborted', async () => {

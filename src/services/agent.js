@@ -43,6 +43,8 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
   let contextWarned = false;
   // 3b 压缩状态：整个会话只压一次；before/afterTokens 记录压缩前后的估算值
   let compressedOnce = false;
+  // B3：summarizing 失败时标 degraded（回退已有工具结果，不丢整个回答）
+  let summarizingDegraded = false;
   let beforeTokens = 0;
   let afterTokens = 0;
 
@@ -103,6 +105,7 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
         compressed: compressedOnce,
         beforeTokens,
         afterTokens,
+        degraded: summarizingDegraded,
       };
     }
 
@@ -147,6 +150,7 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
             compressed: compressedOnce,
             beforeTokens,
             afterTokens,
+            degraded: summarizingDegraded,
           };
         }
 
@@ -189,15 +193,36 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
 
     if (iteration > 1 && !finalContent) {
       if (onStep) onStep({ phase: 'summarizing', iteration });
-      const summary = await callLLM({
-        messages: [
-          ...messages,
-          { role: 'user', content: '请根据以上工具调用结果，给用户一个完整、有帮助的回答。' },
-        ],
-        stream: true,
-        onToken,
-      });
-      finalContent = summary.content || '';
+      // B3：summarizing 失败不能让整个回答丢失——但只有"一个字都没输出"的失败才降级。
+      // 注：summarizing 也是流式（stream: true + onToken），中途失败时 UI 已有半截内容，
+      // 降级会"半截+全文"重复——这类失败原样抛给上层（AIAssistant 显示"回复中断"文案）。
+      try {
+        const summary = await callLLM({
+          messages: [
+            ...messages,
+            { role: 'user', content: '请根据以上工具调用结果，给用户一个完整、有帮助的回答。' },
+          ],
+          stream: true,
+          onToken,
+        });
+        finalContent = summary.content || '';
+      } catch (err) {
+        // 已经流式输出过内容 → 不许再拼降级文案（否则"半截+全文"重复），
+        // 直接抛给上层，让 UI 显示"回复中断（已输出 N 字）"
+        if (err.__emitted) throw err;
+        // 用户主动中止 → 不算失败，原样抛出，不要显示"整理失败"
+        if (err.name === 'AbortError') throw err;
+        // 一个字都没输出的失败 → 走降级
+        const toolInfo = executedTools
+          .filter((t) => t.result && !t.result.error)
+          .slice(0, 3)
+          .map((t) => `- 【${t.name}】${JSON.stringify(t.result).slice(0, 150)}`)
+          .join('\n');
+        finalContent = toolInfo
+          ? `模型整理回答失败，以下为本次已检索到的信息：\n\n${toolInfo}`
+          : '模型整理回答失败，请稍后重试。';
+        summarizingDegraded = true;
+      }
     }
 
     if (onStep) onStep({ phase: 'reflecting', iteration });
@@ -213,6 +238,7 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
       compressed: compressedOnce,
       beforeTokens,
       afterTokens,
+      degraded: summarizingDegraded,
     };
   }
 
@@ -225,6 +251,7 @@ export async function runAgent({ query, chatHistory, userProfile, onStep, onToke
     compressed: compressedOnce,
     beforeTokens,
     afterTokens,
+    degraded: summarizingDegraded,
   };
 }
 

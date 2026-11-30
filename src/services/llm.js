@@ -95,6 +95,7 @@ export async function callLLM({ messages, tools, temperature, stream, onToken, o
       // B1：已经向 UI 输出过内容，就不许整体重试（否则"半截+全文"重复）；
       // 文案改为"回复中断"，与未输出的超时/网络失败区分开
       if (err.__emitted) {
+        err.expose = true;
         err.retryable = false;
         err.message = `回复中断（已输出 ${err.__emittedLength} 字），请重新发送`;
         throw err;

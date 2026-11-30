@@ -1,12 +1,15 @@
 // 文献在线检索（P1-2）：主源 OpenAlex，备源 Crossref，前端直连不经过后端。
 // 硬约束：
-// - 8 秒超时（AbortController 真取消，finally clearTimeout）
-// - OpenAlex 失败或返回空 → 自动降级 Crossref
-// - 两个源都失败 → 返回 { error }，绝不返回空数组冒充成功
+// - 共享总预算 8 秒：主源 6 秒，备源只用剩余预算（P0 修复第二批 B2：双源串行
+//   各 8 秒会让用户最坏等 16 秒）
+// - 剩余预算不足 800ms 时放弃备源，直接报超时（不再硬等）
+// - 两个源都失败 → 返回 { error }，文案区分"超时"与"请求失败"
 // - 空结果与网络失败必须可区分：都搜不到 → []；网络失败 → { error }
 // - 内存缓存：key = 关键词小写去空格，TTL 10 分钟，最多 100 条
 
-export const API_TIMEOUT_MS = 8000;
+export const API_TIMEOUT_MS = 6000;
+export const TOTAL_BUDGET_MS = 8000;
+const MIN_CROSSREF_BUDGET_MS = 800;
 
 const CACHE = new Map();
 const CACHE_TTL_MS = 10 * 60 * 1000;
@@ -33,6 +36,7 @@ function cacheSet(key, results) {
   CACHE.set(key, { ts: Date.now(), results });
 }
 
+// 超时/预算参数可注入（测试用 fake timers + 假预算，不真等 8 秒）
 export async function fetchWithTimeout(url, ms = API_TIMEOUT_MS) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
@@ -53,8 +57,8 @@ const OPENALEX_URL = (kw) =>
 const CROSSREF_URL = (kw) =>
   `https://api.crossref.org/works?query=${encodeURIComponent(kw)}&rows=5`;
 
-export async function searchOpenAlex(kw) {
-  const res = await fetchWithTimeout(OPENALEX_URL(kw));
+export async function searchOpenAlex(kw, timeoutMs = API_TIMEOUT_MS) {
+  const res = await fetchWithTimeout(OPENALEX_URL(kw), timeoutMs);
   if (!res.ok) throw new Error(`OpenAlex HTTP ${res.status}`);
   const data = await res.json();
   return (data.results || [])
@@ -79,8 +83,8 @@ export async function searchOpenAlex(kw) {
     .filter((r) => r.title);
 }
 
-export async function searchCrossref(kw) {
-  const res = await fetchWithTimeout(CROSSREF_URL(kw));
+export async function searchCrossref(kw, timeoutMs = API_TIMEOUT_MS) {
+  const res = await fetchWithTimeout(CROSSREF_URL(kw), timeoutMs);
   if (!res.ok) throw new Error(`Crossref HTTP ${res.status}`);
   const data = await res.json();
   return ((data.message || {}).items || [])
@@ -96,25 +100,52 @@ export async function searchCrossref(kw) {
     .filter((r) => r.title);
 }
 
-// 统一入口：OpenAlex 主源 → Crossref 备源 → 都失败返回 { error }
-// 返回值：结果数组（可能为空，表示"没搜到"）或 { error: "..." }（网络失败）
+// 统一入口：OpenAlex 主源（6 秒）→ Crossref 备源（剩余预算）→ 都失败返回 { error }
+// 返回值：结果数组（可能为空，表示"没搜到"）或 { error: "..." }（网络失败/超时）
 export async function searchAcademic(kw) {
   const key = cacheKey(kw);
   const cached = cacheGet(key);
   if (cached) return cached;
 
-  let results;
+  const startedAt = Date.now();
+  let results = null;
+  let primaryTimedOut = false;
+
+  // 主源：固定 6 秒预算
   try {
-    results = await searchOpenAlex(kw);
-    if (results.length === 0) results = await searchCrossref(kw);
-  } catch {
-    try {
-      results = await searchCrossref(kw);
-    } catch {
-      return { error: '文献检索暂时不可用，请稍后重试或手动补充' };
-    }
+    results = await searchOpenAlex(kw, API_TIMEOUT_MS);
+  } catch (err) {
+    primaryTimedOut = err.message?.includes('超时');
+    results = null;
   }
 
+  // 主源成功且有结果 → 直接返回（不消耗备源预算）
+  if (results && results.length > 0) {
+    cacheSet(key, results);
+    return results;
+  }
+
+  // 备源：只用总预算里的剩余时间；不足 800ms 直接放弃（不硬等）
+  const elapsed = Date.now() - startedAt;
+  const remaining = TOTAL_BUDGET_MS - elapsed;
+  if (remaining < MIN_CROSSREF_BUDGET_MS) {
+    return { error: '检索超时，请稍后重试', source: 'timeout' };
+  }
+
+  try {
+    results = await searchCrossref(kw, remaining);
+  } catch (err) {
+    // 都失败：文案区分"超时"与"请求失败"
+    const backupTimedOut = err.message?.includes('超时');
+    return {
+      error: primaryTimedOut || backupTimedOut
+        ? '检索超时，请稍后重试'
+        : '文献检索暂时不可用，请稍后重试或手动补充',
+      source: primaryTimedOut || backupTimedOut ? 'timeout' : 'request_failed',
+    };
+  }
+
+  // 两个源都搜不到 → []（"没搜到"，不是 error）
   cacheSet(key, results);
   return results;
 }
